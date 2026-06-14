@@ -549,51 +549,55 @@ static void drop_popup_nc(void);
 static void help_overlay_nc(void);
 
 static int play_level(void) {
-    int steps = 75 + (p_level - 1) * 15;
-    if (steps > 200000) steps = 200000;
-    generate_maze(steps);
+    if (loaded_save) {
+        loaded_save = 0;
+    } else {
+        int steps = 75 + (p_level - 1) * 15;
+        if (steps > 200000) steps = 200000;
+        generate_maze(steps);
 
-    player.x = MIDDLE_W + 0.5;
-    player.y = MIDDLE_H + 0.5;
+        player.x = MIDDLE_W + 0.5;
+        player.y = MIDDLE_H + 0.5;
 
-    int order[] = {0,1,2,3};
-    for (int i = 3; i > 0; i--) {
-        int j = rand() % (i + 1);
-        int t = order[i]; order[i] = order[j]; order[j] = t;
-    }
-    int found = 0;
-    for (int i = 0; i < 4; i++) {
-        int d = order[i];
-        int tx = (int)player.x + dir_vec[d][0];
-        int ty = (int)player.y + dir_vec[d][1];
-        if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
-            int v = get_map(tx, ty);
-            if (v == 0 || v >= MAP_WATER) {
-                set_player_dir(d);
-                found = 1;
-                break;
+        int order[] = {0,1,2,3};
+        for (int i = 3; i > 0; i--) {
+            int j = rand() % (i + 1);
+            int t = order[i]; order[i] = order[j]; order[j] = t;
+        }
+        int found = 0;
+        for (int i = 0; i < 4; i++) {
+            int d = order[i];
+            int tx = (int)player.x + dir_vec[d][0];
+            int ty = (int)player.y + dir_vec[d][1];
+            if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
+                int v = get_map(tx, ty);
+                if (v == 0 || v >= MAP_WATER) {
+                    set_player_dir(d);
+                    found = 1;
+                    break;
+                }
             }
         }
-    }
-    if (!found) set_player_dir(0);
+        if (!found) set_player_dir(0);
 
-    /* Place test enemy in front for combat testing */
-    if (dbg_test_enemy >= 0 && dbg_test_enemy < NUM_ENEMY_TYPES) {
-        int fx = (int)player.x + (int)player.dir_x;
-        int fy = (int)player.y + (int)player.dir_y;
-        if (fx >= 0 && fx < MAP_W && fy >= 0 && fy < MAP_H && get_map(fx, fy) == 0) {
-            int map_cell;
-            if (dbg_test_enemy <= ENEMY_SKELETON_L12)
-                map_cell = MAP_ENEMY_SKELE;
-            else if (dbg_test_enemy <= ENEMY_ORC_L12)
-                map_cell = MAP_ENEMY_ORC;
-            else if (dbg_test_enemy <= ENEMY_CULTIST_L12)
-                map_cell = MAP_ENEMY_CULTIST;
-            else
-                map_cell = MAP_ENEMY_BOSS;
-            set_map(fx, fy, map_cell);
-            add_sprite(fx, fy, SPRITE_ENEMY, 0.4, dbg_test_enemy);
-            log_msg("A %s bars thy path!", enemy_info[dbg_test_enemy].name);
+        /* Place test enemy in front for combat testing */
+        if (dbg_test_enemy >= 0 && dbg_test_enemy < NUM_ENEMY_TYPES) {
+            int fx = (int)player.x + (int)player.dir_x;
+            int fy = (int)player.y + (int)player.dir_y;
+            if (fx >= 0 && fx < MAP_W && fy >= 0 && fy < MAP_H && get_map(fx, fy) == 0) {
+                int map_cell;
+                if (dbg_test_enemy <= ENEMY_SKELETON_L12)
+                    map_cell = MAP_ENEMY_SKELE;
+                else if (dbg_test_enemy <= ENEMY_ORC_L12)
+                    map_cell = MAP_ENEMY_ORC;
+                else if (dbg_test_enemy <= ENEMY_CULTIST_L12)
+                    map_cell = MAP_ENEMY_CULTIST;
+                else
+                    map_cell = MAP_ENEMY_BOSS;
+                set_map(fx, fy, map_cell);
+                add_sprite(fx, fy, SPRITE_ENEMY, 0.4, dbg_test_enemy);
+                log_msg("A %s bars thy path!", enemy_info[dbg_test_enemy].name);
+            }
         }
     }
 
@@ -675,7 +679,8 @@ static int play_level(void) {
                 }
             } else {
                 int ch = getch();
-                if (ch == 'q' || ch == 'Q') { running = 0; return 0; }
+                if (ch == ERR) continue;
+                if (ch == 'q' || ch == 'Q') { return -1; }
                 if (ch == '\t') { open_inventory_nc(); continue; }
                 if (ch == KEY_F(2)) { show_hs_overlay_nc(1); continue; }
                 if (ch == KEY_F(1)) { help_overlay_nc(); continue; }
@@ -715,7 +720,7 @@ static int play_level(void) {
             consume_item(cx, cy);
 
         int ch = getch();
-        if (ch == 'q' || ch == 'Q') { running = 0; return 0; }
+        if (ch == 'q' || ch == 'Q') { return -1; }
         if (ch == '\t') { open_inventory_nc(); continue; }
         if (ch == KEY_F(2)) { show_hs_overlay_nc(1); continue; }
         if (ch == KEY_F(1)) { help_overlay_nc(); continue; }
@@ -748,6 +753,7 @@ static int play_level(void) {
             case KEY_RIGHT: case 'l': try_turn(0); break;
         }
     }
+    if (!running) return -1;
     return p_health > 0 ? 1 : 0;
 }
 
@@ -1165,6 +1171,76 @@ static int death_overlay_nc(void) {
     }
 }
 
+/* ── Continue prompt (ncurses) ---------------------------------------- */
+/* Returns 1 to continue saved game, 0 to start new. */
+
+static int continue_prompt_nc(void) {
+    int selected = 0;
+    while (1) {
+        int rows, cols;
+        getmaxyx(stdscr, rows, cols);
+
+        int bw = 40, bh = 7;
+        int bx = (cols - bw) / 2;
+        int by = (rows - bh) / 2;
+        if (bx < 0) bx = 0;
+        if (by < 0) by = 0;
+
+        attrset(COLOR_PAIR(panel_pair));
+        for (int y = by + 1; y < by + bh - 1; y++)
+            for (int x = bx + 1; x < bx + bw - 1; x++)
+                mvaddch(y, x, ' ');
+
+        attrset(COLOR_PAIR(panel_pair) | A_BOLD);
+        mvaddch(by, bx, ACS_ULCORNER);
+        mvaddch(by, bx + bw - 1, ACS_URCORNER);
+        mvaddch(by + bh - 1, bx, ACS_LLCORNER);
+        mvaddch(by + bh - 1, bx + bw - 1, ACS_LRCORNER);
+        mvwhline(stdscr, by, bx + 1, ACS_HLINE, bw - 2);
+        mvwhline(stdscr, by + bh - 1, bx + 1, ACS_HLINE, bw - 2);
+        for (int y = by + 1; y < by + bh - 1; y++) {
+            mvaddch(y, bx, ACS_VLINE);
+            mvaddch(y, bx + bw - 1, ACS_VLINE);
+        }
+
+        const char *msg = "A saved game was found!";
+        mvaddstr(by + 1, bx + (bw - strlen(msg)) / 2, msg);
+        mvaddstr(by + 3, bx + (bw - 33) / 2, "Wouldst thou continue thy quest?");
+
+        const char *yes_text = "[ Yes ]";
+        const char *no_text  = "[ No  ]";
+        int gap = 6;
+        int total_w = strlen(yes_text) + gap + strlen(no_text);
+        int start_x = bx + (bw - total_w) / 2;
+        int btn_y = bh - 3 + by;
+
+        if (selected == 0) attrset(A_REVERSE);
+        else attrset(COLOR_PAIR(panel_pair) | A_BOLD);
+        mvaddstr(btn_y, start_x, yes_text);
+        start_x += strlen(yes_text) + gap;
+
+        if (selected == 1) attrset(A_REVERSE);
+        else attrset(COLOR_PAIR(panel_pair) | A_BOLD);
+        mvaddstr(btn_y, start_x, no_text);
+
+        attrset(COLOR_PAIR(panel_pair));
+        const char *hint = "[\xe2\x86\x90\xe2\x86\x92] switch   [Enter] confirm";
+        mvaddstr(by + bh - 2, bx + (bw - strlen(hint)) / 2, hint);
+
+        refresh();
+
+        int ch = getch();
+        if (ch == '\t' || ch == 27) return 0;
+        switch (ch) {
+            case KEY_LEFT: case KEY_RIGHT: case 'j': case 'l':
+                selected = !selected;
+                break;
+            case '\n': case '\r': case KEY_ENTER:
+                return selected == 0 ? 1 : 0;
+        }
+    }
+}
+
 /* ── Main ------------------------------------------------------------- */
 
 static void usage(void) {
@@ -1246,26 +1322,49 @@ int main(int argc, char **argv) {
     init_tex();
     init_luts();
 
+    /* Check for saved game */
+    if (save_exists()) {
+        if (continue_prompt_nc()) {
+            if (load_game()) {
+                log_msg("Thy quest doth continue...");
+            } else {
+                delete_save();
+                loaded_save = 0;
+            }
+        } else {
+            delete_save();
+        }
+    }
+
     int dbg_first = 1;
     while (running) {
-        init_game();
+        if (!loaded_save)
+            init_game();
         if (dbg_first) {
             dbg_first = 0;
-            if (dbg_start_level > 1) p_level = dbg_start_level;
+            if (dbg_start_level > 1 && !loaded_save) p_level = dbg_start_level;
             int *const stat_ptrs[] = {&p_attack, &p_defense, &p_toughness,
                                       &p_stamina, &p_endurance, &p_luck};
             for (int i = 0; i < 6; i++)
-                if (dbg_stats[i] > 0) *stat_ptrs[i] = dbg_stats[i];
+                if (dbg_stats[i] > 0 && !loaded_save) *stat_ptrs[i] = dbg_stats[i];
             recalc_player_max();
-            p_health = p_max_health;
-            p_water  = p_max_water;
+            if (!loaded_save) {
+                p_health = p_max_health;
+                p_water  = p_max_water;
+            }
             for (int i = 0; i < NUM_ITEM_TYPES; i++)
-                if (dbg_inv[i] > 0) inventory[i] = dbg_inv[i];
+                if (dbg_inv[i] > 0 && !loaded_save) inventory[i] = dbg_inv[i];
         }
 
         while (running) {
             int r = play_level();
+            if (r == -1) {
+                save_game();
+                game_active = 0;
+                goto done;
+            }
             if (r == 0) {
+                delete_save();
                 /* Death — check high score first */
                 int score = get_current_score();
                 if (is_high_score(score)) {
@@ -1283,6 +1382,7 @@ int main(int argc, char **argv) {
                 break;
             }
             if (r == 2) {
+                delete_save();
                 victory_overlay_nc();
                 /* Handle high scores then game-over screen */
                 int score = get_current_score();
@@ -1304,6 +1404,7 @@ int main(int argc, char **argv) {
     }
 
 done:
+    if (game_active) save_game();
     endwin();
     return 0;
 }

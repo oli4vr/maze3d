@@ -157,6 +157,19 @@ int  load_high_scores(HighScoreEntry *entries);
 int  save_high_scores(const HighScoreEntry *entries);
 int  get_current_score(void);
 
+/* ── Save / Load ───────────────────────────────────────────────── */
+#define SAVE_MAGIC  0x1A2B3C4D
+#define SAVE_VERSION 1
+#define SAVE_FILE "maze3d.save"
+
+extern int game_active;
+extern int loaded_save;
+
+int  save_game(void);
+int  load_game(void);
+int  save_exists(void);
+void delete_save(void);
+
 /* ── Text mode runner (implemented in maze3d-text.c) ──────────── */
 void run_text_mode(int start_level, int start_stats[6], int test_enemy);
 

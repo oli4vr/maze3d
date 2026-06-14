@@ -153,7 +153,7 @@
 
 /* ── Spirit 'o Luck ──────────────────────────────────────────── */
 /* Duration = 2 + (luck >> 3) turns */
-#define SPIRIT_DURATION(luck)  (2 + ((luck) >> 3))
+#define SPIRIT_DURATION(luck)  (7 + ((luck) >> 2))
 
 /* ── Poison ───────────────────────────────────────────────────── */
 /* HP loss per forward/backward step while poisoned */

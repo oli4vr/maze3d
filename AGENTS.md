@@ -56,6 +56,7 @@ Turn-based with ~250-350ms animation (16-22 frames at 16ms). Next input can be q
 - 6 upgradeable stats spendable from Souls inventory item
 - Score is a running tally (+1 per step/combat, +50 per level, souls×5 per kill, boss bonus)
 - On death: high score saved first, then restart/quit overlay
+- **Save/Load**: Q or Ctrl+C saves to `~/.maze3d/maze3d.save` (binary with magic+version header); on next startup a "Continue?" prompt loads it; death or victory deletes the save file
 
 ## Stats
 
@@ -91,6 +92,9 @@ Turn-based with ~250-350ms animation (16-22 frames at 16ms). Next input can be q
 - Water puddles, potions, skeletons, orcs, and cultists placed randomly
 - Exit (skull wall) at farthest point from start
 - Boss replaces skull wall at level 40
+- Dead-end relocation: enemies placed in alcoves (3 walls, 1 empty neighbor) are moved to the corridor entrance
+- Potion/water swap: if the single open neighbor contains an item, the item swaps into the alcove and the enemy takes the entrance cell
+- Exit guardian: an enemy is always spawned in an empty cell adjacent to the exit wall
 
 ## Texture system
 

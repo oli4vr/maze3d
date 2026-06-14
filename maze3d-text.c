@@ -434,68 +434,91 @@ void run_text_mode(int start_level, int start_stats[6], int test_enemy) {
        We'll apply after init_game below. */
     (void)orig_stats;
 
+    /* Check for saved game */
+    if (save_exists()) {
+        printf("\nA saved game was found. Continue? [y/N]: ");
+        fflush(stdout);
+        char line[64];
+        if (fgets(line, sizeof(line), stdin) && (line[0] == 'y' || line[0] == 'Y')) {
+            if (load_game()) {
+                printf("Thy quest doth continue...\n");
+            } else {
+                delete_save();
+            }
+        } else {
+            delete_save();
+        }
+    }
+
     /* Run the game loop once (no restart) */
     running = 1;
     game_won = 0;
 
     while (running) {
-        init_game();
+        if (!loaded_save)
+            init_game();
         /* Apply stat overrides after init_game resets them */
-        if (start_stats[0] > 0) p_attack    = start_stats[0];
-        if (start_stats[1] > 0) p_defense   = start_stats[1];
-        if (start_stats[2] > 0) p_toughness = start_stats[2];
-        if (start_stats[3] > 0) p_stamina   = start_stats[3];
-        if (start_stats[4] > 0) p_endurance = start_stats[4];
-        if (start_stats[5] > 0) p_luck      = start_stats[5];
-        recalc_player_max();
-        p_health = p_max_health;
-        p_water  = p_max_water;
-        for (int i = 0; i < NUM_ITEM_TYPES; i++)
-            if (dbg_inv[i] > 0) inventory[i] = dbg_inv[i];
-        if (start_level > 1) p_level = start_level;
+        if (!loaded_save) {
+            if (start_stats[0] > 0) p_attack    = start_stats[0];
+            if (start_stats[1] > 0) p_defense   = start_stats[1];
+            if (start_stats[2] > 0) p_toughness = start_stats[2];
+            if (start_stats[3] > 0) p_stamina   = start_stats[3];
+            if (start_stats[4] > 0) p_endurance = start_stats[4];
+            if (start_stats[5] > 0) p_luck      = start_stats[5];
+            recalc_player_max();
+            p_health = p_max_health;
+            p_water  = p_max_water;
+            for (int i = 0; i < NUM_ITEM_TYPES; i++)
+                if (dbg_inv[i] > 0) inventory[i] = dbg_inv[i];
+        }
+        if (start_level > 1 && !loaded_save) p_level = start_level;
 
         while (running) {
-            int steps = 75 + (p_level - 1) * 15;
-            if (steps > 200000) steps = 200000;
-            generate_maze(steps);
+            if (loaded_save) {
+                loaded_save = 0;
+            } else {
+                int steps = 75 + (p_level - 1) * 15;
+                if (steps > 200000) steps = 200000;
+                generate_maze(steps);
 
-            player.x = MIDDLE_W + 0.5;
-            player.y = MIDDLE_H + 0.5;
+                player.x = MIDDLE_W + 0.5;
+                player.y = MIDDLE_H + 0.5;
 
-            int order[] = {0,1,2,3};
-            for (int i = 3; i > 0; i--) {
-                int j = rand() % (i + 1);
-                int t = order[i]; order[i] = order[j]; order[j] = t;
-            }
-            int found = 0;
-            for (int i = 0; i < 4; i++) {
-                int d = order[i];
-                int tx = (int)player.x + dir_vec[d][0];
-                int ty = (int)player.y + dir_vec[d][1];
-                if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
-                    int v = get_map(tx, ty);
-                    if (v == 0 || v >= MAP_WATER) {
-                        set_player_dir(d);
-                        found = 1;
-                        break;
+                int order[] = {0,1,2,3};
+                for (int i = 3; i > 0; i--) {
+                    int j = rand() % (i + 1);
+                    int t = order[i]; order[i] = order[j]; order[j] = t;
+                }
+                int found = 0;
+                for (int i = 0; i < 4; i++) {
+                    int d = order[i];
+                    int tx = (int)player.x + dir_vec[d][0];
+                    int ty = (int)player.y + dir_vec[d][1];
+                    if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
+                        int v = get_map(tx, ty);
+                        if (v == 0 || v >= MAP_WATER) {
+                            set_player_dir(d);
+                            found = 1;
+                            break;
+                        }
                     }
                 }
-            }
-            if (!found) set_player_dir(0);
+                if (!found) set_player_dir(0);
 
-            /* Place test enemy in front for combat testing */
-            if (text_cfg.test_enemy >= 0 && text_cfg.test_enemy < NUM_ENEMY_TYPES) {
-                int fx = (int)player.x + (int)player.dir_x;
-                int fy = (int)player.y + (int)player.dir_y;
-                if (fx >= 0 && fx < MAP_W && fy >= 0 && fy < MAP_H && get_map(fx, fy) == 0) {
-                    int map_cell = MAP_ENEMY_SKELE;
-                    if (text_cfg.test_enemy >= ENEMY_ORC_L1 && text_cfg.test_enemy <= ENEMY_ORC_L12)
-                        map_cell = MAP_ENEMY_ORC;
-                    else if (text_cfg.test_enemy >= ENEMY_CULTIST_L1)
-                        map_cell = MAP_ENEMY_CULTIST;
-                    set_map(fx, fy, map_cell);
-                    add_sprite(fx, fy, SPRITE_ENEMY, 0.4, text_cfg.test_enemy);
-                    log_msg("A %s bars thy path!", enemy_info[text_cfg.test_enemy].name);
+                /* Place test enemy in front for combat testing */
+                if (text_cfg.test_enemy >= 0 && text_cfg.test_enemy < NUM_ENEMY_TYPES) {
+                    int fx = (int)player.x + (int)player.dir_x;
+                    int fy = (int)player.y + (int)player.dir_y;
+                    if (fx >= 0 && fx < MAP_W && fy >= 0 && fy < MAP_H && get_map(fx, fy) == 0) {
+                        int map_cell = MAP_ENEMY_SKELE;
+                        if (text_cfg.test_enemy >= ENEMY_ORC_L1 && text_cfg.test_enemy <= ENEMY_ORC_L12)
+                            map_cell = MAP_ENEMY_ORC;
+                        else if (text_cfg.test_enemy >= ENEMY_CULTIST_L1)
+                            map_cell = MAP_ENEMY_CULTIST;
+                        set_map(fx, fy, map_cell);
+                        add_sprite(fx, fy, SPRITE_ENEMY, 0.4, text_cfg.test_enemy);
+                        log_msg("A %s bars thy path!", enemy_info[text_cfg.test_enemy].name);
+                    }
                 }
             }
 
@@ -552,6 +575,8 @@ void run_text_mode(int start_level, int start_stats[6], int test_enemy) {
                         break;
                     case 'q':
                     case 'Q':
+                        save_game();
+                        game_active = 0;
                         running = 0;
                         break;
                     case '?':
@@ -565,9 +590,9 @@ void run_text_mode(int start_level, int start_stats[6], int test_enemy) {
                 if (r == 2) {
                     p_level++;
                     p_score += 50;
-                    steps = 75 + (p_level - 1) * 15;
-                    if (steps > 200000) steps = 200000;
-                    generate_maze(steps);
+                    int msteps = 75 + (p_level - 1) * 15;
+                    if (msteps > 200000) msteps = 200000;
+                    generate_maze(msteps);
                     player.x = MIDDLE_W + 0.5;
                     player.y = MIDDLE_H + 0.5;
                     log_msg("Thou dost enter level %d of the labyrinth", p_level);
@@ -576,6 +601,7 @@ void run_text_mode(int start_level, int start_stats[6], int test_enemy) {
                 }
                 if (p_health <= 0 && running == 0) {
                     /* Death */
+                    delete_save();
                     flush_log_stdio();
                     printf("\nGAME OVER!\n");
                     printf("Level %d, %d steps\n", p_level, p_steps);
@@ -604,6 +630,7 @@ void run_text_mode(int start_level, int start_stats[6], int test_enemy) {
     return;
 
 victory:
+    delete_save();
     printf("\n");
     printf("  ╔══════════════════════════════════════════╗\n");
     printf("  ║                                        ║\n");
@@ -619,6 +646,7 @@ victory:
     return;
 
 done:
+    if (game_active) save_game();
     return;
 }
 

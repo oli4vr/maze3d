@@ -9,6 +9,8 @@
 
 /* ── Game state ───────────────────────────────────────────────── */
 int p_health, p_water, p_steps, p_level, p_score;
+int game_active = 0;
+int loaded_save = 0;
 int p_upgrade_cnt[NUM_STATS];
 int p_dir, anim_new_dir;
 int is_attack = 0;
@@ -563,12 +565,50 @@ void generate_maze(int steps) {
                               blocked = 1;
                   if (blocked) continue;
                   int etype = pick_enemy_type();
+                  int px = mx, py = my;
+                  {
+                      int ndirs[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
+                      int walls = 0, open_dx = 0, open_dy = 0;
+                      for (int d = 0; d < 4; d++) {
+                          int nx = mx + ndirs[d][0], ny = my + ndirs[d][1];
+                          if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
+                          int v = get_map(nx, ny);
+                          if (v >= 1 && v <= NUM_TEX) walls++;
+                          else { open_dx = ndirs[d][0]; open_dy = ndirs[d][1]; }
+                      }
+                      if (walls == 3) {
+                          int tx = mx + open_dx, ty = my + open_dy;
+                          int tv = get_map(tx, ty);
+                          if (!(abs(tx - MIDDLE_W) <= 2 && abs(ty - MIDDLE_H) <= 2)) {
+                              int eblocked = 0;
+                              int x1 = tx > 0 ? tx - 1 : tx;
+                              int x2 = tx < MAP_W - 1 ? tx + 1 : tx;
+                              int y1 = ty > 0 ? ty - 1 : ty;
+                              int y2 = ty < MAP_H - 1 ? ty + 1 : ty;
+                              for (int dy = y1; dy <= y2 && !eblocked; dy++)
+                                  for (int dx = x1; dx <= x2 && !eblocked; dx++)
+                                      if (MAP_IS_ENEMY(get_map(dx, dy)))
+                                          eblocked = 1;
+                              if (!eblocked) {
+                                  if (tv == MAP_POTION || tv == MAP_WATER) {
+                                      int sp_type = get_sprite_type_at(tx, ty);
+                                      if (sp_type >= 0) {
+                                          remove_sprite_at(tx, ty);
+                                          set_map(mx, my, tv);
+                                          add_sprite(mx, my, sp_type, 0.0, 0);
+                                      }
+                                  }
+                                  px = tx; py = ty;
+                              }
+                          }
+                      }
+                  }
                  int emap = MAP_ENEMY_SKELE;
                  if (etype >= ENEMY_ORC_L1 && etype <= ENEMY_ORC_L12) emap = MAP_ENEMY_ORC;
                  else if (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12) emap = MAP_ENEMY_CULTIST;
                  else if (etype == ENEMY_BOSS) emap = MAP_ENEMY_BOSS;
-                 set_map(mx, my, emap);
-                 add_sprite(mx, my, SPRITE_ENEMY, 0.4, etype);
+                 set_map(px, py, emap);
+                 add_sprite(px, py, SPRITE_ENEMY, 0.4, etype);
              }
         }
 
@@ -595,13 +635,42 @@ void generate_maze(int steps) {
            int ts = rand() % NUM_TEXTURE_STYLES;
            zone = ct * NUM_TEXTURE_STYLES + ts;
        }
-       set_map(exit_x, exit_y, zone * VARIANTS_PER_TYPE + 1 + 4);
+        set_map(exit_x, exit_y, zone * VARIANTS_PER_TYPE + 1 + 4);
+    }
+   /* Guard enemy adjacent to exit */
+   {
+       int gx[4] = {1, -1, 0, 0};
+       int gy[4] = {0, 0, 1, -1};
+       for (int d = 0; d < 4; d++) {
+           int nx = exit_x + gx[d], ny = exit_y + gy[d];
+           if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
+           if (get_map(nx, ny) != 0) continue;
+           int blocked = 0;
+           int x1 = nx > 0 ? nx - 1 : nx;
+           int x2 = nx < MAP_W - 1 ? nx + 1 : nx;
+           int y1 = ny > 0 ? ny - 1 : ny;
+           int y2 = ny < MAP_H - 1 ? ny + 1 : ny;
+           for (int dy = y1; dy <= y2 && !blocked; dy++)
+               for (int dx = x1; dx <= x2 && !blocked; dx++)
+                   if (MAP_IS_ENEMY(get_map(dx, dy)))
+                       blocked = 1;
+           if (!blocked) {
+               int etype = pick_enemy_type();
+               int emap = MAP_ENEMY_SKELE;
+               if (etype >= ENEMY_ORC_L1 && etype <= ENEMY_ORC_L12) emap = MAP_ENEMY_ORC;
+               else if (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12) emap = MAP_ENEMY_CULTIST;
+               set_map(nx, ny, emap);
+               add_sprite(nx, ny, SPRITE_ENEMY, 0.4, etype);
+               break;
+           }
+       }
    }
   }
 
 /* ── Game lifecycle ───────────────────────────────────────────── */
 
 void init_game(void) {
+    game_active = 1;
     p_health = PLAYER_BASE_HEALTH;
     p_water = PLAYER_BASE_WATER;
     p_steps = 0;
@@ -831,6 +900,144 @@ void update_anim(void) {
             player.plane_y = a_opx * sa + a_opy * ca;
         }
     }
+}
+
+/* ── Save / Load ────────────────────────────────────────────────── */
+
+int save_game(void) {
+    char path[512];
+    const char *home = getenv("HOME");
+    if (!home) home = ".";
+    snprintf(path, sizeof(path), "%s/%s/%s", home, ".maze3d", SAVE_FILE);
+
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s/%s", home, ".maze3d");
+#ifdef _WIN32
+    mkdir(dir);
+#else
+    mkdir(dir, 0700);
+#endif
+
+    FILE *f = fopen(path, "wb");
+    if (!f) return 0;
+
+    unsigned int magic = SAVE_MAGIC;
+    unsigned int version = SAVE_VERSION;
+    fwrite(&magic, sizeof(magic), 1, f);
+    fwrite(&version, sizeof(version), 1, f);
+
+    fwrite(&player.x, sizeof(double), 1, f);
+    fwrite(&player.y, sizeof(double), 1, f);
+    fwrite(&player.dir_x, sizeof(double), 1, f);
+    fwrite(&player.dir_y, sizeof(double), 1, f);
+    fwrite(&player.plane_x, sizeof(double), 1, f);
+    fwrite(&player.plane_y, sizeof(double), 1, f);
+    fwrite(&p_health, sizeof(int), 1, f);
+    fwrite(&p_water, sizeof(int), 1, f);
+    fwrite(&p_steps, sizeof(int), 1, f);
+    fwrite(&p_level, sizeof(int), 1, f);
+    fwrite(&p_score, sizeof(int), 1, f);
+    fwrite(&p_dir, sizeof(int), 1, f);
+    fwrite(&p_attack, sizeof(int), 1, f);
+    fwrite(&p_defense, sizeof(int), 1, f);
+    fwrite(&p_toughness, sizeof(int), 1, f);
+    fwrite(&p_endurance, sizeof(int), 1, f);
+    fwrite(&p_stamina, sizeof(int), 1, f);
+    fwrite(&p_luck, sizeof(int), 1, f);
+    fwrite(&p_max_health, sizeof(int), 1, f);
+    fwrite(&p_max_water, sizeof(int), 1, f);
+    fwrite(&p_poisoned, sizeof(int), 1, f);
+    fwrite(&p_spirit_turns, sizeof(int), 1, f);
+    fwrite(&exit_x, sizeof(int), 1, f);
+    fwrite(&exit_y, sizeof(int), 1, f);
+    fwrite(&game_won, sizeof(int), 1, f);
+    fwrite(p_upgrade_cnt, sizeof(int), NUM_STATS, f);
+    fwrite(inventory, sizeof(int), NUM_ITEM_TYPES, f);
+    fwrite(&num_sprites, sizeof(int), 1, f);
+    fwrite(sprites, sizeof(Sprite), num_sprites, f);
+    fwrite(enemy_hp, sizeof(int), num_sprites, f);
+    fwrite(map, 1, MAP_W * MAP_H, f);
+
+    fclose(f);
+    return 1;
+}
+
+static int read_or_fail(void *buf, size_t size, size_t count, FILE *f) {
+    return fread(buf, size, count, f) == count;
+}
+
+int load_game(void) {
+    char path[512];
+    const char *home = getenv("HOME");
+    if (!home) home = ".";
+    snprintf(path, sizeof(path), "%s/%s/%s", home, ".maze3d", SAVE_FILE);
+
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+
+    unsigned int magic, version;
+    if (!read_or_fail(&magic, sizeof(magic), 1, f)) { fclose(f); return 0; }
+    if (magic != SAVE_MAGIC) { fclose(f); return 0; }
+    if (!read_or_fail(&version, sizeof(version), 1, f)) { fclose(f); return 0; }
+    if (version != SAVE_VERSION) { fclose(f); return 0; }
+
+    if (!read_or_fail(&player.x, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&player.y, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&player.dir_x, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&player.dir_y, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&player.plane_x, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&player.plane_y, sizeof(double), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_health, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_water, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_steps, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_level, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_score, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_dir, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_attack, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_defense, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_toughness, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_endurance, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_stamina, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_luck, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_max_health, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_max_water, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_poisoned, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&p_spirit_turns, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&exit_x, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&exit_y, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&game_won, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (!read_or_fail(p_upgrade_cnt, sizeof(int), NUM_STATS, f)) { fclose(f); return 0; }
+    if (!read_or_fail(inventory, sizeof(int), NUM_ITEM_TYPES, f)) { fclose(f); return 0; }
+    if (!read_or_fail(&num_sprites, sizeof(int), 1, f)) { fclose(f); return 0; }
+    if (num_sprites > MAX_SPRITES) { fclose(f); return 0; }
+    if (!read_or_fail(sprites, sizeof(Sprite), num_sprites, f)) { fclose(f); return 0; }
+    if (!read_or_fail(enemy_hp, sizeof(int), num_sprites, f)) { fclose(f); return 0; }
+    if (!read_or_fail(map, 1, MAP_W * MAP_H, f)) { fclose(f); return 0; }
+
+    fclose(f);
+    loaded_save = 1;
+    return 1;
+}
+
+int save_exists(void) {
+    char path[512];
+    const char *home = getenv("HOME");
+    if (!home) home = ".";
+    snprintf(path, sizeof(path), "%s/%s/%s", home, ".maze3d", SAVE_FILE);
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+}
+
+void delete_save(void) {
+    char path[512];
+    const char *home = getenv("HOME");
+    if (!home) home = ".";
+    snprintf(path, sizeof(path), "%s/%s/%s", home, ".maze3d", SAVE_FILE);
+    remove(path);
+    game_active = 0;
+    loaded_save = 0;
 }
 
 /* ── High scores ──────────────────────────────────────────────── */
