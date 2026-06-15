@@ -3,10 +3,12 @@
  * Thin launcher compiled with -DWIN_MODE.  Parses --font-size
  * then hands off to run_game() which lives in maze3d.c.            */
 
-#ifdef WIN_MODE
+#if defined(WIN_MODE)
 #  include "win-ncurses.h"
+#elif defined(WIN32_MODE)
+#  include "win32-ncurses.h"
 #else
-#  error "maze3dx must be compiled with -DWIN_MODE"
+#  error "maze3dx must be compiled with -DWIN_MODE or -DWIN32_MODE"
 #endif
 
 #include "engine.h"

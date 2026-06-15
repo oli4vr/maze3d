@@ -8,8 +8,10 @@
 #define ENGINE_H
 
 #include <stdint.h>
-#ifdef WIN_MODE
+#if defined(WIN_MODE)
 #include "win-ncurses.h"
+#elif defined(WIN32_MODE)
+#include "win32-ncurses.h"
 #elif defined(_WIN32)
 #include <curses.h>
 #else

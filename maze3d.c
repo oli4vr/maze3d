@@ -1416,7 +1416,7 @@ done:
     return 0;
 }
 
-#ifndef WIN_MODE
+#if !defined(WIN_MODE) && !defined(WIN32_MODE)
 int main(int argc, char **argv) {
     int text_mode = 0;
 

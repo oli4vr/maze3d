@@ -36,7 +36,7 @@ maze3dx: maze3dx.c maze3d.c win-ncurses.c engine.c gentex.c enemies.c gameplay.c
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -o $@ maze3dx.c maze3d.c win-ncurses.c engine.c gentex.c enemies.c gameplay.c enemy_sprite_data.c $(X11_LDLIBS) -lm
 
 clean:
-	rm -f maze3d maze3dx maze3d.exe -- *.o
+	rm -f maze3d maze3dx maze3d.exe maze3dx.exe -- *.o
 	$(MAKE) -C $(PDCURSES_DIR)/wincon clean 2>/dev/null || true
 
 superclean: clean
@@ -60,11 +60,22 @@ PDCURSES_LIB = $(PDCURSES_DIR)/wincon/pdcurses.a
 $(PDCURSES_LIB):
 	$(MAKE) -C $(PDCURSES_DIR)/wincon _w64=1 WIDE=Y UTF8=Y CC=$(WINCC) AR=$(WINAR)
 
-win: $(PDCURSES_LIB)
+# ── Windows console (PDCursesMod) ──────────────────────────────────
+win-console: $(PDCURSES_LIB)
 	$(WINCC) $(WINCFLAGS) -I$(PDCURSES_DIR) -I$(PDCURSES_DIR)/wincon \
 		-o maze3d.exe maze3d.c maze3d-text.c engine.c gentex.c \
 		enemies.c gameplay.c enemy_sprite_data.c \
 		$(PDCURSES_LIB) -lm -lwinmm
+
+# ── Windows GUI (Win32 GDI, no third-party deps) ───────────────────
+win-gui: maze3dx.c maze3d.c win32-ncurses.c engine.c gentex.c \
+         enemies.c gameplay.c enemy_sprite_data.c win32-ncurses.h
+	$(WINCC) $(WINCFLAGS) -DWIN32_MODE -mwindows \
+		-o maze3dx.exe maze3dx.c maze3d.c win32-ncurses.c \
+		engine.c gentex.c enemies.c gameplay.c \
+		enemy_sprite_data.c -lgdi32 -lmsimg32 -lm
+
+win: win-console win-gui
 
 # ── Distribution packages ──────────────────────────────────────────
 VERSION := $(shell git describe --tags --dirty 2>/dev/null | sed 's/^v//; s/-/./g' || echo "0.1")
