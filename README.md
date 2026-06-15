@@ -35,6 +35,23 @@ characters and xterm-256color in a standard terminal window.
   brew install ncurses
   ```
 
+- **X11 GUI build** (optional) — requires libXft, libXrender, and libX11 development headers.
+
+  **Debian/Ubuntu:**
+  ```sh
+  sudo apt install libxft-dev libxrender-dev libx11-dev
+  ```
+
+  **Fedora/RHEL:**
+  ```sh
+  sudo dnf install libXft-devel libXrender-devel libX11-devel
+  ```
+
+  **Arch Linux:**
+  ```sh
+  sudo pacman -S libxft libxrender libx11
+  ```
+
 - A terminal emulator that supports **256 colours** and **UTF-8**.
   Most modern terminals (GNOME Terminal, kitty, Alacritty, iTerm2,
   Windows Terminal, xterm-256color) work out of the box.
@@ -50,10 +67,12 @@ characters and xterm-256color in a standard terminal window.
 ## Build
 
 ```sh
-make          # compiles maze3d (native)
+make          # compiles maze3d + maze3dx (native)
+make maze3d   # terminal-only build
+make maze3dx  # X11 GUI-only build (requires libXft + libXrender)
 make clean    # removes object files and binaries
-make install  # installs maze3d to /usr/bin/maze3d (may need sudo)
-make uninstall # removes /usr/bin/maze3d
+make install  # installs maze3d + maze3dx to /usr/bin/ (may need sudo)
+make uninstall # removes /usr/bin/maze3d /usr/bin/maze3dx
 make deb      # build .deb package (requires dpkg-deb, fakeroot)
 make rpm      # build .rpm package  (requires rpmbuild, fakeroot)
 make win      # cross-compile maze3d.exe for Windows (requires mingw-w64)
@@ -83,11 +102,26 @@ Try to use a more modern terminal than cmd.exe
 ## Run
 
 ```
-./maze3d          interactive game
-./maze3d --demo   auto-pilot screensaver demo
+./maze3d          terminal interactive game
+./maze3d --demo   terminal auto-pilot screensaver demo
+./maze3dx         X11 window interactive game
+./maze3dx --demo  X11 window auto-pilot screensaver demo
 ```
 
-Maze generation takes ~2 seconds at startup.  Press **Q** to quit.
+Maze generation takes ~2 seconds at startup.  Press **Q** to quit (or close the X11 window).
+
+#### maze3dx X11 options
+
+```
+./maze3dx --font "DejaVu Sans Mono" --font-size 10
+```
+
+| Option          | Description                              |
+|-----------------|------------------------------------------|
+| `--font NAME`   | Font family name (default: DejaVu Sans Mono) |
+| `--font-size N` | Font size in points (default 8)          |
+
+All game options (`--level`, `--atk`, `--def`, etc.) work with both binaries.
 
 ---
 
@@ -154,6 +188,8 @@ Run with `./maze3d --demo`.
 | `gentex.c`       | Procedural stone/brick texture + sprite gen  |
 | `maze3d.c`       | Interactive game + auto-pilot demo --demo    |
 | `maze3d-text.c`  | Text-based debug mode --text                 |
+| `maze3dx.c`      | X11 GUI entry point (--font, --font-size)    |
+| `win-ncurses.{c,h}` | ncurses API shim backed by X11/Xft/XRender |
 | `gameplay.h`     | RPG stats, combat, items, log, high scores   |
 | `gameplay.c`     | Gameplay logic, enemy AI, maze gen           |
 | `progression.h`  | Tunable balance values                       |

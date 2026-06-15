@@ -8,7 +8,9 @@
 #define ENGINE_H
 
 #include <stdint.h>
-#ifdef _WIN32
+#ifdef WIN_MODE
+#include "win-ncurses.h"
+#elif defined(_WIN32)
 #include <curses.h>
 #else
 #include <ncurses.h>
@@ -132,6 +134,7 @@ extern int panel_pair;             /* HUD panel colour pair       */
 extern int flash_pair;             /* red full-screen flash pair  */
 extern int green_pair, blue_pair, grey_pair;  /* solid-colour overlay pairs  */
 extern int health_pair, water_pair;/* green/blue bar colour pairs */
+extern int health_fill_pair, water_fill_pair; /* solid-bg pairs for bar fill */
 extern Sprite sprites[MAX_SPRITES];
 extern int num_sprites;
 extern int sprite_tex[NUM_SPRITE_TYPES][SPRITE_H][SPRITE_W];
@@ -152,5 +155,8 @@ void handle_signal(int sig);       /* SIGINT → running = 0               */
 void render_frame(void);           /* DDA raycast + sprite drawing       */
 int  can_move_to(double nx, double ny); /* collision check with margin   */
 int  rgb_to_xterm(unsigned char r, unsigned char g, unsigned char b); /* colour quantisation */
+
+/* ── Shared game entry point (used by maze3d.c main() and maze3dx.c) ─ */
+int run_game(int argc, char **argv);
 
 #endif

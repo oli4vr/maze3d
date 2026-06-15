@@ -5,14 +5,18 @@ Created by **oli4vr**.
 ## Build & run
 
 ```sh
-make            # requires libncursesw
+make            # requires libncursesw, libXft, libXrender
+make maze3d     # terminal-only build (ncurses)
+make maze3dx    # X11 GUI-only build (Xft/XRender)
 make clean
 make win        # cross-compile maze3d.exe for Windows (requires mingw-w64)
 make deb        # build .deb package (requires dpkg-deb, fakeroot)
 make rpm        # build .rpm package  (requires rpmbuild, fakeroot)
-./maze3d        # interactive game
-./maze3d --demo # auto-pilot screensaver demo
+./maze3d        # interactive game (terminal)
+./maze3d --demo # auto-pilot screensaver demo (terminal)
 ./maze3d --text # text-based debug mode
+./maze3dx       # interactive game (X11 window)
+./maze3dx --demo --font "DejaVu Sans Mono" --font-size 10
 ```
 
 Maze generation at startup — takes ~2s.
@@ -105,7 +109,7 @@ Turn-based with ~250-350ms animation (16-22 frames at 16ms). Next input can be q
 
 ## Architecture
 
-Source files: `engine.{c,h}` (renderer + textures + sprites), `gentex.{c,h}` (procedural wall & sprite texture gen), `gameplay.{c,h}` (RPG logic, combat, inventory, high scores), `maze3d.c` (interactive game + auto-pilot demo), `maze3d-text.c` (text debug mode), `progression.h` (tunable balance values), `enemies.{c,h}` (enemy type definitions and sprite data).
+Source files: `engine.{c,h}` (renderer + textures + sprites), `gentex.{c,h}` (procedural wall & sprite texture gen), `gameplay.{c,h}` (RPG logic, combat, inventory, high scores), `maze3d.c` (interactive game + auto-pilot demo), `maze3d-text.c` (text debug mode), `maze3dx.c` (X11 GUI entry point), `win-ncurses.{c,h}` (ncurses API shim backed by X11/Xft/XRender), `progression.h` (tunable balance values), `enemies.{c,h}` (enemy type definitions and sprite data).
 
 - DDA raycasting with 5 shade levels using Unicode block characters
 - Billboard projection sprites with z-ordering

@@ -2,7 +2,10 @@
  *
  * Turn-based exploration of a procedurally generated 512×512 maze.
  * Controls: arrow keys / ijkl (move/turn), Space (attack/use), Q (quit).
- * Uses the shared gameplay module for all game logic.                  */
+ * Uses the shared gameplay module for all game logic.
+ *
+ * Under WIN_MODE (-DWIN_MODE) the terminal-only main() is omitted
+ * so that maze3dx.c provides the X11 entry point.                     */
 
 #include "gameplay.h"
 #include "enemies.h"
@@ -266,18 +269,19 @@ static void draw_panel(void) {
 
     attrset(COLOR_PAIR(panel_pair));
     mvaddstr(py, 0, " HP  ");
-    attrset(COLOR_PAIR(health_pair));
-    for (int i = 0; i < 16; i++)
-        mvaddstr(py, 5 + i, i < hb ? "\xe2\x96\x88" : "\xe2\x96\x91");
+    for (int i = 0; i < 16; i++) {
+        attrset(COLOR_PAIR(i < hb ? health_fill_pair : panel_pair));
+        mvaddch(py, 5 + i, ' ');
+    }
     attrset(COLOR_PAIR(panel_pair));
     snprintf(buf, sizeof(buf), " %3d/%d", p_health, p_max_health);
     mvaddstr(py, 21, buf);
 
-    attrset(COLOR_PAIR(panel_pair));
     mvaddstr(py + 1, 0, " WTR ");
-    attrset(COLOR_PAIR(water_pair));
-    for (int i = 0; i < 16; i++)
-        mvaddstr(py + 1, 5 + i, i < wb ? "\xe2\x96\x88" : "\xe2\x96\x91");
+    for (int i = 0; i < 16; i++) {
+        attrset(COLOR_PAIR(i < wb ? water_fill_pair : panel_pair));
+        mvaddch(py + 1, 5 + i, ' ');
+    }
     attrset(COLOR_PAIR(panel_pair));
     snprintf(buf, sizeof(buf), " %3d/%d", p_water, p_max_water);
     mvaddstr(py + 1, 21, buf);
@@ -1259,15 +1263,15 @@ static void usage(void) {
     printf("  --test-enemy N  Place enemy type N in front for combat testing\n");
 }
 
-int main(int argc, char **argv) {
-    int text_mode = 0;
-
+/* run_game: Shared entry point for both terminal and X11 builds.
+ * Parses all args (--demo, --level, stats, etc.) and runs the game
+ * loop.  Under WIN_MODE this is called from maze3dx.c's main();
+ * otherwise from the terminal main() below.                           */
+int run_game(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--demo") == 0) {
             run_demo();
             return 0;
-        } else if (strcmp(argv[i], "--text") == 0) {
-            text_mode = 1;
         } else if (strcmp(argv[i], "--level") == 0 && i + 1 < argc) {
             dbg_start_level = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--atk") == 0 && i + 1 < argc) {
@@ -1300,16 +1304,19 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             usage();
             return 0;
+        } else if (strcmp(argv[i], "--font-size") == 0 && i + 1 < argc) {
+            /* Ignored here; handled by maze3dx.c's main() */
+            i++;
+        } else if (strcmp(argv[i], "--font") == 0 && i + 1 < argc) {
+            /* Ignored here; handled by maze3dx.c's main() */
+            i++;
+        } else if (strcmp(argv[i], "--text") == 0) {
+            /* Ignored in run_game — handled by terminal main() */
         } else {
             fprintf(stderr, "Unknown option: %s\n", argv[i]);
             usage();
             return 1;
         }
-    }
-
-    if (text_mode) {
-        run_text_mode(dbg_start_level, dbg_stats, dbg_test_enemy);
-        return 0;
     }
 
     signal(SIGINT, handle_signal);
@@ -1408,3 +1415,61 @@ done:
     endwin();
     return 0;
 }
+
+#ifndef WIN_MODE
+int main(int argc, char **argv) {
+    int text_mode = 0;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--demo") == 0) {
+            run_demo();
+            return 0;
+        } else if (strcmp(argv[i], "--text") == 0) {
+            text_mode = 1;
+        } else if (strcmp(argv[i], "--level") == 0 && i + 1 < argc) {
+            dbg_start_level = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--atk") == 0 && i + 1 < argc) {
+            dbg_stats[0] = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--def") == 0 && i + 1 < argc) {
+            int val = atoi(argv[++i]);
+            dbg_stats[1] = val;
+            dbg_stats[2] = val;
+        } else if (strcmp(argv[i], "--sta") == 0 && i + 1 < argc) {
+            dbg_stats[3] = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--end") == 0 && i + 1 < argc) {
+            dbg_stats[4] = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--lck") == 0 && i + 1 < argc) {
+            dbg_stats[5] = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--inv") == 0 && i + 1 < argc) {
+            const char *p = argv[++i];
+            int counts[4] = {0};
+            for (int n = 0; n < 4 && *p; n++) {
+                while (*p && (*p < '0' || *p > '9')) p++;
+                if (*p) counts[n] = atoi(p);
+                while (*p && *p >= '0' && *p <= '9') p++;
+            }
+            memset(dbg_inv, 0, sizeof(dbg_inv));
+            dbg_inv[ITEM_HEALING_POTION]  = counts[0];
+            dbg_inv[ITEM_BOTTLE_OF_WATER] = counts[1];
+            dbg_inv[ITEM_ANTIDOTE]        = counts[2];
+            dbg_inv[ITEM_SPIRIT_LUCK]     = counts[3];
+        } else if (strcmp(argv[i], "--test-enemy") == 0 && i + 1 < argc) {
+            dbg_test_enemy = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            usage();
+            return 0;
+        } else {
+            fprintf(stderr, "Unknown option: %s\n", argv[i]);
+            usage();
+            return 1;
+        }
+    }
+
+    if (text_mode) {
+        run_text_mode(dbg_start_level, dbg_stats, dbg_test_enemy);
+        return 0;
+    }
+
+    return run_game(argc, argv);
+}
+#endif

@@ -52,6 +52,7 @@ int panel_pair;                     /* HUD panel colour pair               */
 int flash_pair;                     /* red full-screen flash pair          */
 int green_pair, blue_pair, grey_pair;  /* solid-colour overlay pairs       */
 int health_pair, water_pair;        /* green/blue bar colour pairs         */
+int health_fill_pair, water_fill_pair; /* solid-bg pairs for bar fill        */
 
 Sprite sprites[MAX_SPRITES];
 int num_sprites;
@@ -255,6 +256,10 @@ void init_tex(void) {
      water_pair = pair_next++;
      init_pair(health_pair, COLOR_RED, COLOR_BLACK);
      init_pair(water_pair, COLOR_BLUE, COLOR_BLACK);
+     health_fill_pair = pair_next++;
+     water_fill_pair = pair_next++;
+     init_pair(health_fill_pair, COLOR_RED, COLOR_RED);
+     init_pair(water_fill_pair, COLOR_BLUE, COLOR_BLUE);
 }
 
 /* ── Player initialisation ──────────────────────────────────────── */
