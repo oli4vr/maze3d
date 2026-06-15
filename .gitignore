@@ -57,6 +57,8 @@ dkms.conf
 # executables
 maze3d
 maze3d.exe
+maze3dx
+maze3dx.exe
 
 # packages
 *.rpm
