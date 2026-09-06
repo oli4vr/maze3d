@@ -2,16 +2,24 @@
 #define PROGRESSION_H
 
 /* ── Player base stats ───────────────────────────────────────── */
-#define PLAYER_BASE_HEALTH    50
-#define PLAYER_BASE_WATER     50
-#define PLAYER_BASE_ATTACK     3
-#define PLAYER_BASE_DEFENSE    4
-#define PLAYER_BASE_TOUGHNESS  0
-#define PLAYER_BASE_ENDURANCE  0
-#define PLAYER_BASE_STAMINA    0
-#define PLAYER_BASE_LUCK       3
+#define PLAYER_BASE_HEALTH    60
+#define PLAYER_BASE_WATER     60
+#define PLAYER_BASE_ATTACK     5
+#define PLAYER_BASE_DEFENSE    6
+#define PLAYER_BASE_TOUGHNESS  2
+#define PLAYER_BASE_ENDURANCE  2
+#define PLAYER_BASE_STAMINA    2
+#define PLAYER_BASE_LUCK       5
 
-#define SOULS_UPGRADE_COST    2
+#define SOULS_UPGRADE_COST    3
+
+/* ── Stat caps (Phase 1: hard caps to prevent unbounded growth) ─ */
+#define STAT_CAP_ATK          30
+#define STAT_CAP_DEF          30
+#define STAT_CAP_TGH          30
+#define STAT_CAP_STA          30
+#define STAT_CAP_END          30
+#define STAT_CAP_LCK          15
 
 /* ── Derived formulas ──────────────────────────────────────────── */
 /* max_health = base_health + (10 * stamina)
@@ -26,7 +34,22 @@
  * capped at ±3.  This prevents luck from shrinking the random
  * range and making enemies unhittable.                         */
 
+/* ── Death-strike de-spike (Phase 1) ───────────────────────────── */
+/* 60% chance to trigger, magic is dodgeable, no ×1.25 multiplier,
+   misfire floor at 10% instead of 0%.                         */
+#define DEATH_STRIKE_BASE_PCT   60
+#define DEATH_STRIKE_MAGIC_PCT  30   /* % of death strikes that are magic */
+#define DEATH_STRIKE_MAGIC_DODGEABLE 1  /* magic can be dodged with DEF */
+#define DEATH_STRIKE_NO_125X    1    /* no ×1.25 damage multiplier */
+#define DEATH_STRIKE_MISFIRE_MIN 10  /* minimum misfire chance vs lucky players */
+
+/* ── Magic dodging (Phase 1) ───────────────────────────────────── */
+/* Magic attacks can be dodged with DEF vs attacker_attack roll.
+   Formula: dodge_roll = rand() % (def + 5) >= rand() % (atk + 5) */
+#define MAGIC_DODGE_DEF_BONUS    5   /* +5 bonus to dodge roll */
+
 /* ── Monster stat tables ─────────────────────────────────────── */
+/* Rebalanced for new caps and parity scaling (Phase 5)           */
 #define MSTAT(att,def,tgh,end,sta,lck,bhp,souls) \
     { att, def, tgh, end, sta, lck, bhp, souls }
 
@@ -36,65 +59,60 @@
    unhittable.  Luck is removed from skeletons and orcs entirely.     */
 
 /* ── Skeleton family (levels 1-12) ────────────────────────────── */
-/* All-rounder, moderate stats.  ATK increased ~20% from original
-   to keep them threatening against TGH-stacking players.  Most
-   players should die before reaching level 40.                     */
-#define SKEL_L1  MSTAT( 3, 6, 0, 0, 0, 0, 15,  3)
-#define SKEL_L2  MSTAT( 6, 9, 1, 0, 0, 0, 22,  5)
-#define SKEL_L3  MSTAT(10,12, 2, 0, 0, 0, 30,  6)
-#define SKEL_L4  MSTAT(13,15, 3, 0, 0, 0, 38,  7)
-#define SKEL_L5  MSTAT(17,19, 4, 0, 0, 0, 46,  9)
-#define SKEL_L6  MSTAT(21,21, 5, 0, 0, 0, 55, 11)
-#define SKEL_L7  MSTAT(25,25, 6, 0, 0, 0, 64, 14)
-#define SKEL_L8  MSTAT(28,28, 8, 0, 0, 0, 74, 17)
-#define SKEL_L9  MSTAT(32,32, 9, 0, 0, 0, 84, 19)
-#define SKEL_L10 MSTAT(35,36,10, 0, 0, 0, 94, 22)
-#define SKEL_L11 MSTAT(38,40,12, 0, 0, 0, 88, 25)
-#define SKEL_L12 MSTAT(42,44,14, 0, 0, 0, 82, 27)
+/* Rebalanced: moderate stats, ATK scaled to work with player caps.
+   With player ATK capped at ~30, skeletons need lower raw stats
+   but scale with dungeon heat.                                 */
+#define SKEL_L1  MSTAT( 5, 5, 0, 0, 0, 0, 14,  3)
+#define SKEL_L2  MSTAT( 8, 8, 1, 0, 0, 0, 20,  4)
+#define SKEL_L3  MSTAT(11,11, 2, 0, 0, 0, 26,  5)
+#define SKEL_L4  MSTAT(14,14, 3, 0, 0, 0, 32,  6)
+#define SKEL_L5  MSTAT(17,17, 4, 0, 0, 0, 38,  7)
+#define SKEL_L6  MSTAT(20,20, 5, 0, 0, 0, 44,  8)
+#define SKEL_L7  MSTAT(23,23, 6, 0, 0, 0, 50, 10)
+#define SKEL_L8  MSTAT(26,26, 8, 0, 0, 0, 56, 12)
+#define SKEL_L9  MSTAT(29,29, 9, 0, 0, 0, 62, 14)
+#define SKEL_L10 MSTAT(32,32,10, 0, 0, 0, 68, 16)
+#define SKEL_L11 MSTAT(35,35,12, 0, 0, 0, 74, 18)
+#define SKEL_L12 MSTAT(38,38,14, 0, 0, 0, 80, 20)
 
 /* ── Orc family (levels 1-12) ─────────────────────────────────── */
 /* Tougher than skeletons: higher ATK, DEF, and more HP.
-   Introduced from level 5.  ATK increased ~20% to keep them
-   dangerous even against TGH-stacking players.                    */
-#define ORC_L1   MSTAT( 5, 7, 2, 0, 0, 0, 22,  5)
-#define ORC_L2   MSTAT( 9,10, 3, 0, 0, 0, 30,  7)
-#define ORC_L3   MSTAT(12,13, 4, 0, 0, 0, 38,  9)
-#define ORC_L4   MSTAT(16,17, 5, 0, 0, 0, 46, 11)
-#define ORC_L5   MSTAT(20,21, 6, 0, 0, 0, 56, 14)
-#define ORC_L6   MSTAT(24,25, 7, 0, 0, 0, 66, 17)
-#define ORC_L7   MSTAT(27,29, 9, 0, 0, 0, 78, 20)
-#define ORC_L8   MSTAT(32,32,11, 0, 0, 0, 90, 22)
-#define ORC_L9   MSTAT(34,35,13, 0, 0, 0,100, 25)
-#define ORC_L10  MSTAT(37,38,17, 0, 0, 0,130, 28)
-#define ORC_L11  MSTAT(41,41,20, 0, 0, 0,160, 30)
-#define ORC_L12  MSTAT(46,45,25, 0, 0, 0,200, 33)
+   Rebalanced to be threatening but fair with player caps.      */
+#define ORC_L1   MSTAT( 7, 9, 2, 0, 0, 0, 20,  5)
+#define ORC_L2   MSTAT(11,12, 3, 0, 0, 0, 26,  6)
+#define ORC_L3   MSTAT(14,15, 4, 0, 0, 0, 32,  8)
+#define ORC_L4   MSTAT(18,19, 5, 0, 0, 0, 38, 10)
+#define ORC_L5   MSTAT(21,22, 6, 0, 0, 0, 44, 12)
+#define ORC_L6   MSTAT(25,26, 7, 0, 0, 0, 50, 14)
+#define ORC_L7   MSTAT(28,30, 9, 0, 0, 0, 58, 17)
+#define ORC_L8   MSTAT(32,34,11, 0, 0, 0, 66, 20)
+#define ORC_L9   MSTAT(35,37,13, 0, 0, 0, 74, 23)
+#define ORC_L10  MSTAT(38,41,17, 0, 0, 0, 82, 26)
+#define ORC_L11  MSTAT(41,45,20, 0, 0, 0, 90, 29)
+#define ORC_L12  MSTAT(45,49,25, 0, 0, 0, 98, 32)
 
 /* ── Cultist family (levels 1-12) ─────────────────────────────── */
-/* Glass cannons: extreme ATK, paper DEF, low HP.
-   All can use magic (10% on counter, 75% on death strike).
-   Magic formula: atk or atk+atk/4 — always > regular atk-tgh.
-   A race: kill them in 1-2 rounds or face devastating damage.
-   Introduced from level 10.  ATK restored to original values
-   (was reduced 20% after overzealous balance pass).              */
-#define CULTIST_L1  MSTAT(18, 4, 0, 0, 0,  7, 22, 10)
-#define CULTIST_L2  MSTAT(22, 7, 1, 0, 0,  8, 28, 13)
-#define CULTIST_L3  MSTAT(26,10, 2, 0, 0,  9, 35, 16)
-#define CULTIST_L4  MSTAT(40,13, 3, 0, 0, 10, 40, 20)
-#define CULTIST_L5  MSTAT(44,16, 4, 0, 0, 11, 45, 25)
-#define CULTIST_L6  MSTAT(48,19, 5, 0, 0, 12, 51, 28)
-#define CULTIST_L7  MSTAT(52,22, 6, 0, 0, 14, 57, 31)
-#define CULTIST_L8  MSTAT(56,25, 7, 0, 0, 16, 63, 34)
-#define CULTIST_L9  MSTAT(60,28, 8, 0, 0, 18, 69, 37)
-#define CULTIST_L10 MSTAT(64,31, 9, 0, 0, 20, 80, 40)
-#define CULTIST_L11 MSTAT(68,34,10, 0, 0, 22, 96, 43)
-#define CULTIST_L12 MSTAT(72,37,11, 0, 0, 24,110, 47)
+/* Glass cannons: high ATK, paper DEF, low HP.
+   Magic can now be dodged (60% chance via DEF), misfire floor 10%.
+   A race: kill them in 1-2 rounds or face damaging damage.     */
+#define CULTIST_L1  MSTAT(22, 4, 0, 0, 0,  7, 20,  8)
+#define CULTIST_L2  MSTAT(26, 7, 1, 0, 0,  8, 24, 10)
+#define CULTIST_L3  MSTAT(30,10, 2, 0, 0,  9, 28, 12)
+#define CULTIST_L4  MSTAT(34,13, 3, 0, 0, 10, 32, 14)
+#define CULTIST_L5  MSTAT(38,16, 4, 0, 0, 11, 36, 16)
+#define CULTIST_L6  MSTAT(42,19, 5, 0, 0, 12, 40, 18)
+#define CULTIST_L7  MSTAT(46,22, 6, 0, 0, 14, 44, 20)
+#define CULTIST_L8  MSTAT(50,25, 7, 0, 0, 16, 48, 22)
+#define CULTIST_L9  MSTAT(54,28, 8, 0, 0, 18, 52, 24)
+#define CULTIST_L10 MSTAT(58,31, 9, 0, 0, 20, 56, 26)
+#define CULTIST_L11 MSTAT(62,34,10, 0, 0, 22, 60, 28)
+#define CULTIST_L12 MSTAT(66,37,11, 0, 0, 24, 64, 30)
 
 /* ── Boss (Necromancer) ───────────────────────────────────────── */
-/* Spawns at BOSS_LEVEL.  DEF=40 gives the player a realistic hit
-   chance.  ATK=55 (restored from earlier reduction).  With level
-   bonus + TGH halving, the player must be well-prepared. 500 HP
-   is a slog that demands prep and luck.                           */
-#define BOSS_STAT    MSTAT(90, 50, 50, 0, 0, 35, 240, 150)
+/* Spawns at BOSS_LEVEL.  Rebalanced: lower raw stats but scales
+   with dungeon heat.  DEF=40 gives player realistic hit chance.
+   ATK=55 + heat bonus.  500 HP is a slog that demands prep.     */
+#define BOSS_STAT    MSTAT(55, 40, 40, 0, 0, 5, 500, 120)
 #define BOSS_LEVEL   40
 #define BOSS_BONUS   5000
 
@@ -121,8 +139,8 @@
 #define MAX_ITEM_STACK        9       /* base; increased by STA+END */
 #define MAX_SOULS_STACK     999
 /* Max potions/water bottles = base + (stamina + endurance) / 3,
-   hard-capped at 30 for balance.  At L40 with STA≈35, END≈9:
-   9 + 44/3 = 23.  A maxed STA/END build reaches ~29.             */
+   hard-capped at 30 for balance.  At L40 with STA≈30, END≈30:
+   9 + 60/3 = 29.  A maxed STA/END build reaches ~29.             */
 #define ITEM_MAX_STACK(sta, end)                             \
     ( (MAX_ITEM_STACK + ((sta) + (end)) / 3) < 30           \
       ? (MAX_ITEM_STACK + ((sta) + (end)) / 3) : 30 )
@@ -131,15 +149,15 @@
 #define DROP_BASE_CHANCE      25   /* base % chance an enemy drops any item */
 #define DROP_CHANCE_PER_LUCK   1   /* +1% per LCK point */
 #define DROP_CHANCE_MAX       50   /* cap */
-#define DROP_HEALING_PCT      35   /* % of drops that are healing potion */
-#define DROP_WATER_PCT        20   /* % of drops that are water bottle */
-#define DROP_SPIRIT_PCT       20   /* % of drops that are Spirit 'o Luck */
-#define DROP_ANTIDOTE_PCT     25   /* % of drops that are Antidote (L9+) */
+#define DROP_HEALING_PCT      50   /* % of drops that are healing potion */
+#define DROP_WATER_PCT        50   /* % of drops that are water bottle */
+#define DROP_SPIRIT_PCT       0    /* % of drops that are Spirit 'o Luck */
+#define DROP_ANTIDOTE_PCT     0    /* % of drops that are Antidote (L9+) */
 #define DROP_ANTIDOTE_MIN_LVL  9   /* minimum level for Antidote drops */
 
 /* ── Maze builder spawn rates ────────────────────────────────── */
 /* Bit-test thresholds for generate_maze(); each run per empty cell */
-#define SPAWN_POTION_MASK       0x0F  /* ((r>>16)&15) < 5 — 5/16 (was 1/4 = +25% more potions) */
+#define SPAWN_POTION_MASK       0x0F  /* ((r>>16)&15) < 5 — 5/16 */
 #define SPAWN_POTION_SHIFT      16
 #define SPAWN_POTION_LIMIT      5
 #define SPAWN_POTION_MASK2      0x03  /* ((r>>1)&3) == 0 — 1/4 chance */
@@ -164,30 +182,48 @@
 #define TURN_WATER_COST       3
 #define TURN_HP_DRAIN         2    /* when water == 0 */
 
+/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
+/* Enemies gain ATK per floor step taken (not combat).  Heat
+   accumulates at HEAT_PER_STEP and decays at HEAT_DECAY per floor.
+   Max heat is clamped to HEAT_MAX.  Heat bonus applies to
+   enemy ATK for both normal attacks and death strikes.         */
+#define HEAT_PER_STEP         1    /* heat added per player step */
+#define HEAT_DECAY            3    /* heat removed when entering new floor */
+#define HEAT_MAX              20   /* maximum heat bonus to enemy ATK */
+#define HEAT_VISIBLE          1    /* show heat in HUD */
+
+/* ── Enemy parity scaling (Phase 3) ────────────────────────────── */
+/* Enemies scale with player power to keep difficulty balanced.
+   Parity bonus = clamp(player_stat_sum / PARITY_DIVISOR, 0, PARITY_CAP)
+   Applied to enemy ATK, DEF, and HP.                            */
+#define PARITY_ATK_DIVISOR    10   /* player stats contribute 1:10 to enemy ATK */
+#define PARITY_DEF_DIVISOR    10   /* player stats contribute 1:10 to enemy DEF */
+#define PARITY_HP_DIVISOR     5    /* player stats contribute 1:5 to enemy HP */
+#define PARITY_CAP            10   /* maximum parity bonus */
+
 /* ── Global enemy level bonus ──────────────────────────────────── */
 /* Added to enemy ATK (both counter and death strike) per game
-   level.  Increased to `lvl/3` so levels 30-40 become
-   unforgivably difficult.  Old value `(lvl*2)/9` made late-game
-   too gentle.  L1-2:0 L3-5:1 L6-8:2 L9-11:3 L12-14:4
-   L15-17:5 L18-20:6 L21-23:7 L24-26:8 L27-29:9
-   L30-32:10 L33-35:11 L36-38:12 L39-40:13                    */
-#define ENEMY_ATK_LEVEL_BONUS(lvl)  ((lvl) / 3)
+   level.  Reduced from (lvl/3) to (lvl/4) to make late-game
+   more reachable with proper farming and preparation.          */
+#define ENEMY_ATK_LEVEL_BONUS(lvl)  ((lvl) / 4)
 
-/* ── Cultist attack styles ──────────────────────────────────────────── */
+/* ── Cultist attack styles ─────────────────────────────────────── */
 /* Counter-attack: three-way split among normal (physical no poison),
    magic (bypasses TGH), and poison (physical + poisons player).
    The remainder round out to 100.                                    */
-#define CULTIST_NORMAL_PCT    33
-#define CULTIST_MAGIC_PCT     33
+#define CULTIST_NORMAL_PCT    40
+#define CULTIST_MAGIC_PCT     35
+#define CULTIST_POISON_PCT    25
 
 /* Death-strike poison chance for cultists.                          */
-#define CULTIST_DEATH_POISON_PCT 33
+#define CULTIST_DEATH_POISON_PCT 25
 
 /* ── Magic misfire ────────────────────────────────────────────────── */
 /* When a cultist or boss casts magic, it may fizzle:
-   misfire = BASE + player_luck - enemy_luck, clamped to [0, MAX].
+   misfire = BASE + player_luck - enemy_luck, clamped to [MIN, MAX].
    Gives player Luck a meaningful defensive use vs magic enemies.    */
 #define MAGIC_MISFIRE_BASE    25
-#define MAGIC_MISFIRE_MAX     75
+#define MAGIC_MISFIRE_MIN     10   /* minimum misfire chance */
+#define MAGIC_MISFIRE_MAX     75   /* maximum misfire chance */
 
 #endif

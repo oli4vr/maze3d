@@ -42,6 +42,9 @@ const char *drop_popup_name = NULL;
 /* ── Debug inventory override (set via --inv) ──────────────────── */
 int dbg_inv[NUM_ITEM_TYPES] = {0};
 
+/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
+int floor_heat = 0;
+
 /* ── Direction vectors ────────────────────────────────────────── */
 const double dir_vec[4][2] = {{1,0},{0,1},{-1,0},{0,-1}};
 
@@ -248,9 +251,15 @@ void add_sprite(int cx, int cy, int type, double z, int level) {
     sprites[num_sprites].z = z;
     sprites[num_sprites].type = type;
     sprites[num_sprites].level = level;
-    if (type == SPRITE_ENEMY && level >= 0 && level < NUM_ENEMY_TYPES)
-        enemy_hp[num_sprites] = monster_stats[level].base_health
-                                + (10 * monster_stats[level].stamina);
+    if (type == SPRITE_ENEMY && level >= 0 && level < NUM_ENEMY_TYPES) {
+        /* Phase 3: Parity scaling - enemies scale with player power */
+        int parity_bonus = 0;
+        int player_power = p_attack + p_defense + p_toughness + p_endurance + p_stamina;
+        parity_bonus = player_power / PARITY_HP_DIVISOR;
+        if (parity_bonus > PARITY_CAP) parity_bonus = PARITY_CAP;
+        enemy_hp[num_sprites] = (monster_stats[level].base_health * (100 + parity_bonus)) / 100;
+        if (enemy_hp[num_sprites] < 10) enemy_hp[num_sprites] = 10;
+    }
     num_sprites++;
 }
 
@@ -332,25 +341,60 @@ void attack_enemy(int fx, int fy) {
                     drop_popup_name = (const char *)item_defs[item].name;
                 }
             }
-            /* Death strike: enemy lashes out as it dies */
+            /* Death strike: enemy lashes out as it dies (Phase 1: de-spike) */
             log_msg("%s lashes out in its death throes!", ename);
             {
-                int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level);
+                /* Phase 3: Enemy parity scaling + Phase 4: Heat timer bonus */
+                int parity_bonus = 0;
+                int player_power = p_attack + p_defense + p_toughness + p_endurance + p_stamina;
+                parity_bonus = player_power / PARITY_ATK_DIVISOR;
+                if (parity_bonus > PARITY_CAP) parity_bonus = PARITY_CAP;
+                int heat_bonus = floor_heat;
+                int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + heat_bonus;
                 int can_magic = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12)
                                 || etype == ENEMY_BOSS;
                 int is_cultist = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12);
-                if (can_magic && (rand() % 100) < 75) {
-                    int misfire = MAGIC_MISFIRE_BASE + eff_luck - m->luck;
-                    if (misfire < 0) misfire = 0;
-                    if (misfire > MAGIC_MISFIRE_MAX) misfire = MAGIC_MISFIRE_MAX;
-                    if ((rand() % 100) < misfire) {
-                        log_msg("Thy fortune holds — %s's death-spell avails naught!", ename);
+                /* Phase 1: 60% death strike chance (down from 75%) */
+                if (can_magic && (rand() % 100) < DEATH_STRIKE_BASE_PCT) {
+                    /* Phase 1: 30% of death strikes are magic (dodgeable) */
+                    if ((rand() % 100) < DEATH_STRIKE_MAGIC_PCT) {
+                        /* Magic death strike - dodgeable with DEF */
+                        int misfire = MAGIC_MISFIRE_BASE + eff_luck - m->luck;
+                        if (misfire < MAGIC_MISFIRE_MIN) misfire = MAGIC_MISFIRE_MIN;
+                        if (misfire > MAGIC_MISFIRE_MAX) misfire = MAGIC_MISFIRE_MAX;
+                        if ((rand() % 100) < misfire) {
+                            log_msg("Thy fortune holds — %s's death-spell avails naught!", ename);
+                        } else {
+                            /* Dodge check: DEF vs attacker_attack roll */
+                            int dodge_roll = rand() % (eff_def + MAGIC_DODGE_DEF_BONUS);
+                            int atk_roll = rand() % (e_atk + 5);
+                            if (dodge_roll >= atk_roll) {
+                                log_msg("Thou dodgest the dark spell!");
+                            } else {
+                                int edmg = e_atk;
+                                p_health -= edmg;
+                                log_msg("A dark spell strikes thee for %d damage!", edmg);
+                            }
+                        }
                     } else {
-                        int edmg = e_atk + (e_atk >> 2) * (rand() & 1);
-                        p_health -= edmg;
-                        log_msg("A dark spell strikes thee for %d damage!", edmg);
+                        /* Physical death strike */
+                        int elck_mod = m->luck - eff_luck;
+                        if (elck_mod < -3) elck_mod = -3;
+                        if (elck_mod > 3) elck_mod = 3;
+                        int etohit = e_atk + (rand() % 9) + elck_mod;
+                        if (etohit >= eff_def) {
+                            /* Phase 1: no ×1.25 damage multiplier */
+                            int edmg = e_atk - (p_toughness >> 1);
+                            if (edmg < 0) edmg = 0;
+                            if (edmg == 0) edmg = 1;
+                            p_health -= edmg;
+                            log_msg("It strikes thee for %d damage!", edmg);
+                        } else {
+                            log_msg("It misses thee!");
+                        }
                     }
                 } else {
+                    /* No death strike */
                     int elck_mod = m->luck - eff_luck;
                     if (elck_mod < -3) elck_mod = -3;
                     if (elck_mod > 3) elck_mod = 3;
@@ -391,7 +435,13 @@ void attack_enemy(int fx, int fy) {
     }
 
     /* --- Enemy counter-attacks (if still alive) --- */
-    int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level);
+    /* Phase 3: Enemy parity scaling + Phase 4: Heat timer bonus */
+    int parity_bonus = 0;
+    int player_power = p_attack + p_defense + p_toughness + p_endurance + p_stamina;
+    parity_bonus = player_power / PARITY_ATK_DIVISOR;
+    if (parity_bonus > PARITY_CAP) parity_bonus = PARITY_CAP;
+    int heat_bonus = floor_heat;
+    int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + heat_bonus;
     int is_cultist = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12);
     if (is_cultist) {
         /* Cultist: 3-way split — normal / magic / poison */
@@ -404,9 +454,24 @@ void attack_enemy(int fx, int fy) {
             if ((rand() % 100) < misfire) {
                 log_msg("%s's dark spell fizzles — fortune smiles upon thee!", ename);
             } else {
-                int edmg = e_atk + (e_atk >> 2) * (rand() & 1);
-                p_health -= edmg;
-                log_msg("%s hurls a dark spell for %d damage", ename, edmg);
+                /* Magic attack (dodgeable with DEF) */
+                int misfire = MAGIC_MISFIRE_BASE + eff_luck - m->luck;
+                if (misfire < MAGIC_MISFIRE_MIN) misfire = MAGIC_MISFIRE_MIN;
+                if (misfire > MAGIC_MISFIRE_MAX) misfire = MAGIC_MISFIRE_MAX;
+                if ((rand() % 100) < misfire) {
+                    log_msg("%s's dark spell fizzles — fortune smiles upon thee!", ename);
+                } else {
+                    /* Dodge check: DEF vs attacker_attack roll */
+                    int dodge_roll = rand() % (eff_def + MAGIC_DODGE_DEF_BONUS);
+                    int atk_roll = rand() % (e_atk + 5);
+                    if (dodge_roll >= atk_roll) {
+                        log_msg("Thou dodgest %s's dark spell!", ename);
+                    } else {
+                        int edmg = e_atk;
+                        p_health -= edmg;
+                        log_msg("%s hurls a dark spell for %d damage", ename, edmg);
+                    }
+                }
             }
         } else {
             /* Physical attack (normal or poison) */
@@ -436,14 +501,21 @@ void attack_enemy(int fx, int fy) {
         int can_magic = (etype == ENEMY_BOSS);
         if (can_magic && ((rand() % 100) < (10 + m->luck))) {
             int misfire = MAGIC_MISFIRE_BASE + eff_luck - m->luck;
-            if (misfire < 0) misfire = 0;
+            if (misfire < MAGIC_MISFIRE_MIN) misfire = MAGIC_MISFIRE_MIN;
             if (misfire > MAGIC_MISFIRE_MAX) misfire = MAGIC_MISFIRE_MAX;
             if ((rand() % 100) < misfire) {
                 log_msg("%s's dark spell fizzles — fortune smiles upon thee!", ename);
             } else {
-                int edmg = e_atk + (e_atk >> 2) * (rand() & 1);
-                p_health -= edmg;
-                log_msg("%s hurls a dark spell for %d damage", ename, edmg);
+                /* Dodge check: DEF vs attacker_attack roll */
+                int dodge_roll = rand() % (eff_def + MAGIC_DODGE_DEF_BONUS);
+                int atk_roll = rand() % (e_atk + 5);
+                if (dodge_roll >= atk_roll) {
+                    log_msg("Thou dodgest %s's dark spell!", ename);
+                } else {
+                    int edmg = e_atk;
+                    p_health -= edmg;
+                    log_msg("%s hurls a dark spell for %d damage", ename, edmg);
+                }
             }
         } else {
             int elck_mod = m->luck - eff_luck;
@@ -687,18 +759,19 @@ void init_game(void) {
     p_luck      = PLAYER_BASE_LUCK;
     recalc_player_max();
 
-    p_poisoned = 0;
-    p_spirit_turns = 0;
-    move_was_step = 0;
+  p_poisoned = 0;
+     p_spirit_turns = 0;
+     move_was_step = 0;
+     floor_heat = 0;  /* Phase 4: Reset heat timer on new floor */
 
-    memset(inventory, 0, sizeof(inventory));
-    log_head = 0;
-    prev_log_mark = 0;
-    game_won = 0;
-    for (int i = 0; i < LOG_LINES; i++) log_buf[i][0] = '\0';
-    log_msg("Thou hast awoken...");
-    log_msg("within the necromancer's labyrinth");
-}
+     memset(inventory, 0, sizeof(inventory));
+     log_head = 0;
+     prev_log_mark = 0;
+     game_won = 0;
+     for (int i = 0; i < LOG_LINES; i++) log_buf[i][0] = '\0';
+     log_msg("Thou hast awoken...");
+     log_msg("within the necromancer's labyrinth");
+ }
 
 static int skip_next_drain = 0;  /* skip water drain on next end_turn() */
 
@@ -800,6 +873,11 @@ int end_turn(void) {
      if (p_health < 0) p_health = 0;
      p_steps++;
      p_score++;
+     /* Phase 4: Dungeon heat timer - increment heat on each step */
+     if (move_was_step) {
+         floor_heat += HEAT_PER_STEP;
+         if (floor_heat > HEAT_MAX) floor_heat = HEAT_MAX;
+     }
      return (p_health == 0) ? 1 : 0;
  }
 

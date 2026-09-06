@@ -66,6 +66,9 @@ extern const consumable item_defs[NUM_ITEM_TYPES];
 extern int sprite_to_item_map[NUM_SPRITE_TYPES];
 extern int dbg_inv[NUM_ITEM_TYPES];
 
+/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
+extern int floor_heat;
+
 void use_item(int item_id);
 
 /* ── Monster stat table ───────────────────────────────────────── */

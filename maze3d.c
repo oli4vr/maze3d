@@ -304,7 +304,13 @@ static void draw_panel(void) {
 
     snprintf(buf, sizeof(buf), " [\xe2\x86\x90\xe2\x86\x91\xe2\x86\x92\xe2\x86\x93] Move   [SPC] Attack/Use");
     mvaddstr(py + 6, 0, buf);
-    snprintf(buf, sizeof(buf), " [Q] Quit [TAB] Inventory [F1] Help");
+    /* Phase 4: Show heat timer if enabled */
+    if (HEAT_VISIBLE) {
+        int heat_pct = (floor_heat * 100) / HEAT_MAX;
+        snprintf(buf, sizeof(buf), " [HEAT: %d%%] [Q] Quit [TAB] Inventory [F1] Help", heat_pct);
+    } else {
+        snprintf(buf, sizeof(buf), " [Q] Quit [TAB] Inventory [F1] Help");
+    }
     mvaddstr(py + 7, 0, buf);
 
     /* Right side — log panel */
@@ -1406,8 +1412,9 @@ int run_game(int argc, char **argv) {
                 break;
             }
             p_level++;
-            p_score += 50;
-        }
+             p_score += 50;
+             floor_heat = (floor_heat > HEAT_DECAY) ? (floor_heat - HEAT_DECAY) : 0;
+         }
     }
 
 done:
