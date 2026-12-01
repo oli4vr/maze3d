@@ -43,11 +43,11 @@ typedef int64_t fp_t;
 /* ── Animation timings (milliseconds) ──────────────────────────── */
 /* Controls how long each animation takes regardless of FPS.
    Tune to taste — shorter = snappier, longer = smoother.          */
-#define ANIM_MOVE_MS    250   /* forward/backward move (ms)       */
-#define ANIM_TURN_MS    200   /* 90-degree turn (ms)              */
-#define ATTACK_MS       150   /* attack lunge (ms)                */
-#define AUTO_MOVE_MS    250   /* demo-mode move (ms)              */
-#define AUTO_TURN_MS    200   /* demo-mode turn (ms)              */
+#define ANIM_MOVE_MS    300   /* forward/backward move (ms)       */
+#define ANIM_TURN_MS    250   /* 90-degree turn (ms)              */
+#define ATTACK_MS       200   /* attack lunge (ms)                */
+#define AUTO_MOVE_MS    400   /* demo-mode move (ms)              */
+#define AUTO_TURN_MS    300   /* demo-mode turn (ms)              */
 
 int64_t get_time_ms(void);   /* monotonic milliseconds since boot */
 

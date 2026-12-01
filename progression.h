@@ -38,9 +38,9 @@
 /* 60% chance to trigger, magic is dodgeable, no ×1.25 multiplier,
    misfire floor at 10% instead of 0%.                         */
 #define DEATH_STRIKE_BASE_PCT   60
-#define DEATH_STRIKE_MAGIC_PCT  30   /* % of death strikes that are magic */
-#define DEATH_STRIKE_MAGIC_DODGEABLE 1  /* magic can be dodged with DEF */
-#define DEATH_STRIKE_NO_125X    1    /* no ×1.25 damage multiplier */
+#define DEATH_STRIKE_MAGIC_PCT  25   /* % of death strikes that are magic */
+#define DEATH_STRIKE_MAGIC_DODGEABLE 0  /* magic can be dodged with DEF */
+#define DEATH_STRIKE_NO_125X    0    /* no ×1.25 damage multiplier */
 #define DEATH_STRIKE_MISFIRE_MIN 10  /* minimum misfire chance vs lucky players */
 
 /* ── Magic dodging (Phase 1) ───────────────────────────────────── */
@@ -61,31 +61,31 @@
 /* ── Skeleton family (levels 1-12) ────────────────────────────── */
 /* Rebalanced: moderate stats, ATK scaled to work with player caps.
    With player ATK capped at ~30, skeletons need lower raw stats
-   but scale with dungeon heat.                                 */
-#define SKEL_L1  MSTAT( 5, 5, 0, 0, 0, 0, 14,  3)
-#define SKEL_L2  MSTAT( 8, 8, 1, 0, 0, 0, 20,  4)
-#define SKEL_L3  MSTAT(11,11, 2, 0, 0, 0, 26,  5)
-#define SKEL_L4  MSTAT(14,14, 3, 0, 0, 0, 32,  6)
-#define SKEL_L5  MSTAT(17,17, 4, 0, 0, 0, 38,  7)
-#define SKEL_L6  MSTAT(20,20, 5, 0, 0, 0, 44,  8)
-#define SKEL_L7  MSTAT(23,23, 6, 0, 0, 0, 50, 10)
-#define SKEL_L8  MSTAT(26,26, 8, 0, 0, 0, 56, 12)
-#define SKEL_L9  MSTAT(29,29, 9, 0, 0, 0, 62, 14)
-#define SKEL_L10 MSTAT(32,32,10, 0, 0, 0, 68, 16)
+   but scale with dungeon fatigue.                                 */
+#define SKEL_L1  MSTAT( 5, 5, 0, 0, 0, 0, 14,  4)
+#define SKEL_L2  MSTAT( 8, 8, 1, 0, 0, 0, 20,  6)
+#define SKEL_L3  MSTAT(11,11, 2, 0, 0, 0, 26,  8)
+#define SKEL_L4  MSTAT(14,14, 3, 0, 0, 0, 32,  9)
+#define SKEL_L5  MSTAT(17,17, 4, 0, 0, 0, 38, 10)
+#define SKEL_L6  MSTAT(20,20, 5, 0, 0, 0, 44, 11)
+#define SKEL_L7  MSTAT(23,23, 6, 0, 0, 0, 50, 13)
+#define SKEL_L8  MSTAT(26,26, 8, 0, 0, 0, 56, 15)
+#define SKEL_L9  MSTAT(29,29, 9, 0, 0, 0, 62, 16)
+#define SKEL_L10 MSTAT(32,32,10, 0, 0, 0, 68, 17)
 #define SKEL_L11 MSTAT(35,35,12, 0, 0, 0, 74, 18)
 #define SKEL_L12 MSTAT(38,38,14, 0, 0, 0, 80, 20)
 
 /* ── Orc family (levels 1-12) ─────────────────────────────────── */
 /* Tougher than skeletons: higher ATK, DEF, and more HP.
    Rebalanced to be threatening but fair with player caps.      */
-#define ORC_L1   MSTAT( 7, 9, 2, 0, 0, 0, 20,  5)
-#define ORC_L2   MSTAT(11,12, 3, 0, 0, 0, 26,  6)
-#define ORC_L3   MSTAT(14,15, 4, 0, 0, 0, 32,  8)
-#define ORC_L4   MSTAT(18,19, 5, 0, 0, 0, 38, 10)
-#define ORC_L5   MSTAT(21,22, 6, 0, 0, 0, 44, 12)
-#define ORC_L6   MSTAT(25,26, 7, 0, 0, 0, 50, 14)
-#define ORC_L7   MSTAT(28,30, 9, 0, 0, 0, 58, 17)
-#define ORC_L8   MSTAT(32,34,11, 0, 0, 0, 66, 20)
+#define ORC_L1   MSTAT( 7, 9, 2, 0, 0, 0, 20,  7)
+#define ORC_L2   MSTAT(11,12, 3, 0, 0, 0, 26,  8)
+#define ORC_L3   MSTAT(14,15, 4, 0, 0, 0, 32, 10)
+#define ORC_L4   MSTAT(18,19, 5, 0, 0, 0, 38, 12)
+#define ORC_L5   MSTAT(21,22, 6, 0, 0, 0, 44, 14)
+#define ORC_L6   MSTAT(25,26, 7, 0, 0, 0, 50, 16)
+#define ORC_L7   MSTAT(28,30, 9, 0, 0, 0, 58, 18)
+#define ORC_L8   MSTAT(32,34,11, 0, 0, 0, 66, 21)
 #define ORC_L9   MSTAT(35,37,13, 0, 0, 0, 74, 23)
 #define ORC_L10  MSTAT(38,41,17, 0, 0, 0, 82, 26)
 #define ORC_L11  MSTAT(41,45,20, 0, 0, 0, 90, 29)
@@ -95,23 +95,23 @@
 /* Glass cannons: high ATK, paper DEF, low HP.
    Magic can now be dodged (60% chance via DEF), misfire floor 10%.
    A race: kill them in 1-2 rounds or face damaging damage.     */
-#define CULTIST_L1  MSTAT(22, 4, 0, 0, 0,  7, 20,  8)
-#define CULTIST_L2  MSTAT(26, 7, 1, 0, 0,  8, 24, 10)
-#define CULTIST_L3  MSTAT(30,10, 2, 0, 0,  9, 28, 12)
-#define CULTIST_L4  MSTAT(34,13, 3, 0, 0, 10, 32, 14)
-#define CULTIST_L5  MSTAT(38,16, 4, 0, 0, 11, 36, 16)
-#define CULTIST_L6  MSTAT(42,19, 5, 0, 0, 12, 40, 18)
-#define CULTIST_L7  MSTAT(46,22, 6, 0, 0, 14, 44, 20)
-#define CULTIST_L8  MSTAT(50,25, 7, 0, 0, 16, 48, 22)
-#define CULTIST_L9  MSTAT(54,28, 8, 0, 0, 18, 52, 24)
-#define CULTIST_L10 MSTAT(58,31, 9, 0, 0, 20, 56, 26)
-#define CULTIST_L11 MSTAT(62,34,10, 0, 0, 22, 60, 28)
-#define CULTIST_L12 MSTAT(66,37,11, 0, 0, 24, 64, 30)
+#define CULTIST_L1  MSTAT(22, 4, 0, 0, 0,  7, 20, 10)
+#define CULTIST_L2  MSTAT(26, 7, 1, 0, 0,  8, 24, 12)
+#define CULTIST_L3  MSTAT(30,10, 2, 0, 0,  9, 28, 14)
+#define CULTIST_L4  MSTAT(34,13, 3, 0, 0, 10, 32, 16)
+#define CULTIST_L5  MSTAT(38,16, 4, 0, 0, 11, 36, 18)
+#define CULTIST_L6  MSTAT(42,19, 5, 0, 0, 12, 40, 20)
+#define CULTIST_L7  MSTAT(46,22, 6, 0, 0, 14, 44, 22)
+#define CULTIST_L8  MSTAT(50,25, 7, 0, 0, 16, 48, 24)
+#define CULTIST_L9  MSTAT(54,28, 8, 0, 0, 18, 52, 26)
+#define CULTIST_L10 MSTAT(58,31, 9, 0, 0, 20, 56, 28)
+#define CULTIST_L11 MSTAT(62,34,10, 0, 0, 22, 60, 30)
+#define CULTIST_L12 MSTAT(66,37,11, 0, 0, 24, 64, 32)
 
 /* ── Boss (Necromancer) ───────────────────────────────────────── */
 /* Spawns at BOSS_LEVEL.  Rebalanced: lower raw stats but scales
-   with dungeon heat.  DEF=40 gives player realistic hit chance.
-   ATK=55 + heat bonus.  500 HP is a slog that demands prep.     */
+   with dungeon fatigue.  DEF=40 gives player realistic hit chance.
+   ATK=55 + fatigue bonus.  500 HP is a slog that demands prep.     */
 #define BOSS_STAT    MSTAT(55, 40, 40, 0, 0, 5, 500, 120)
 #define BOSS_LEVEL   40
 #define BOSS_BONUS   5000
@@ -127,7 +127,7 @@
    50/50 chance to spawn 1 tier below base (min 1)               */
 
 /* ── Consumable item effects ───────────────────────────────────── */
-#define POTION_HP_BASE      30
+#define POTION_HP_BASE      40
 #define POTION_HP_RANDOM    20
 #define POTION_WATER_RANDOM 10
 
@@ -149,10 +149,10 @@
 #define DROP_BASE_CHANCE      25   /* base % chance an enemy drops any item */
 #define DROP_CHANCE_PER_LUCK   1   /* +1% per LCK point */
 #define DROP_CHANCE_MAX       50   /* cap */
-#define DROP_HEALING_PCT      50   /* % of drops that are healing potion */
-#define DROP_WATER_PCT        50   /* % of drops that are water bottle */
-#define DROP_SPIRIT_PCT       0    /* % of drops that are Spirit 'o Luck */
-#define DROP_ANTIDOTE_PCT     0    /* % of drops that are Antidote (L9+) */
+#define DROP_HEALING_PCT      45   /* % of drops that are healing potion */
+#define DROP_WATER_PCT        35   /* % of drops that are water bottle */
+#define DROP_SPIRIT_PCT       10   /* % of drops that are Spirit 'o Luck */
+#define DROP_ANTIDOTE_PCT     10   /* % of drops that are Antidote (L9+) */
 #define DROP_ANTIDOTE_MIN_LVL  9   /* minimum level for Antidote drops */
 
 /* ── Maze builder spawn rates ────────────────────────────────── */
@@ -167,7 +167,7 @@
 #define SPAWN_ENEMY_SHIFT        4
 
 /* ── Puddle healing ──────────────────────────────────────────── */
-#define PUDDLE_POISON_CURE_PCT  5   /* % chance to cure poison when drinking while poisoned */
+#define PUDDLE_POISON_CURE_PCT  8   /* % chance to cure poison when drinking while poisoned */
 
 /* ── Spirit 'o Luck ──────────────────────────────────────────── */
 /* Duration = 2 + (luck >> 3) turns */
@@ -182,15 +182,17 @@
 #define TURN_WATER_COST       3
 #define TURN_HP_DRAIN         2    /* when water == 0 */
 
-/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
+/* ── Dungeon fatigue timer (Phase 4) ─────────────────────────────── */
 /* Enemies gain ATK per floor step taken (not combat).  Heat
-   accumulates at HEAT_PER_STEP and decays at HEAT_DECAY per floor.
-   Max heat is clamped to HEAT_MAX.  Heat bonus applies to
+   accumulates every FATIGUE_STEPS_PER_INCREMENT steps starting from
+   step FATIGUE_START_INCREMENT. Decays at FATIGUE_DECAY per floor.
+   Max fatigue is clamped to FATIGUE_MAX.  Fatigue bonus applies to
    enemy ATK for both normal attacks and death strikes.         */
-#define HEAT_PER_STEP         1    /* heat added per player step */
-#define HEAT_DECAY            3    /* heat removed when entering new floor */
-#define HEAT_MAX              20   /* maximum heat bonus to enemy ATK */
-#define HEAT_VISIBLE          1    /* show heat in HUD */
+#define FATIGUE_START_INCREMENT  50   /* first step fatigue starts increasing */
+#define FATIGUE_STEPS_PER_INCREMENT 8 /* steps between fatigue increments */
+#define FATIGUE_DECAY            3    /* fatigue removed when entering new floor */
+#define FATIGUE_MAX              20   /* maximum fatigue bonus to enemy ATK */
+#define FATIGUE_VISIBLE          1    /* show fatigue in HUD */
 
 /* ── Enemy parity scaling (Phase 3) ────────────────────────────── */
 /* Enemies scale with player power to keep difficulty balanced.

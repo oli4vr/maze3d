@@ -42,8 +42,9 @@ const char *drop_popup_name = NULL;
 /* ── Debug inventory override (set via --inv) ──────────────────── */
 int dbg_inv[NUM_ITEM_TYPES] = {0};
 
-/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
-int floor_heat = 0;
+/* ── Dungeon fatigue timer (Phase 4) ─────────────────────────────── */
+int floor_fatigue = 0;
+int floor_steps = 0;  /* steps taken on current floor */
 
 /* ── Direction vectors ────────────────────────────────────────── */
 const double dir_vec[4][2] = {{1,0},{0,1},{-1,0},{0,-1}};
@@ -349,8 +350,8 @@ void attack_enemy(int fx, int fy) {
                 int player_power = p_attack + p_defense + p_toughness + p_endurance + p_stamina;
                 parity_bonus = player_power / PARITY_ATK_DIVISOR;
                 if (parity_bonus > PARITY_CAP) parity_bonus = PARITY_CAP;
-                int heat_bonus = floor_heat;
-                int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + heat_bonus;
+                int fatigue_bonus = floor_fatigue;
+                int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + fatigue_bonus;
                 int can_magic = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12)
                                 || etype == ENEMY_BOSS;
                 int is_cultist = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12);
@@ -440,8 +441,8 @@ void attack_enemy(int fx, int fy) {
     int player_power = p_attack + p_defense + p_toughness + p_endurance + p_stamina;
     parity_bonus = player_power / PARITY_ATK_DIVISOR;
     if (parity_bonus > PARITY_CAP) parity_bonus = PARITY_CAP;
-    int heat_bonus = floor_heat;
-    int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + heat_bonus;
+    int fatigue_bonus = floor_fatigue;
+    int e_atk = m->attack + ENEMY_ATK_LEVEL_BONUS(p_level) + parity_bonus + fatigue_bonus;
     int is_cultist = (etype >= ENEMY_CULTIST_L1 && etype <= ENEMY_CULTIST_L12);
     if (is_cultist) {
         /* Cultist: 3-way split — normal / magic / poison */
@@ -762,7 +763,8 @@ void init_game(void) {
   p_poisoned = 0;
      p_spirit_turns = 0;
      move_was_step = 0;
-     floor_heat = 0;  /* Phase 4: Reset heat timer on new floor */
+     floor_steps = 0;  /* reset steps for new floor */
+     floor_fatigue = 0;  /* Phase 4: Reset fatigue timer on new floor */
 
      memset(inventory, 0, sizeof(inventory));
      log_head = 0;
@@ -853,7 +855,6 @@ int end_turn(void) {
          log_msg("Poison wracks thy frame for %d HP!", pdmg);
          if (p_health <= 0) { p_health = 0; log_msg("The poison hath claimed thee!"); return 1; }
      }
-     move_was_step = 0;
 
      /* Decay spirit turns */
      if (p_spirit_turns > 0) {
@@ -873,11 +874,15 @@ int end_turn(void) {
      if (p_health < 0) p_health = 0;
      p_steps++;
      p_score++;
-     /* Phase 4: Dungeon heat timer - increment heat on each step */
-     if (move_was_step) {
-         floor_heat += HEAT_PER_STEP;
-         if (floor_heat > HEAT_MAX) floor_heat = HEAT_MAX;
-     }
+      /* Phase 4: Dungeon fatigue timer - increment fatigue on each step */
+      if (move_was_step) {
+          floor_steps++;
+          if (floor_steps >= FATIGUE_START_INCREMENT && (floor_steps - FATIGUE_START_INCREMENT) % FATIGUE_STEPS_PER_INCREMENT == 0) {
+              floor_fatigue++;
+              if (floor_fatigue > FATIGUE_MAX) floor_fatigue = FATIGUE_MAX;
+          }
+      }
+      move_was_step = 0;
      return (p_health == 0) ? 1 : 0;
  }
 

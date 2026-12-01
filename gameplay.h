@@ -66,8 +66,9 @@ extern const consumable item_defs[NUM_ITEM_TYPES];
 extern int sprite_to_item_map[NUM_SPRITE_TYPES];
 extern int dbg_inv[NUM_ITEM_TYPES];
 
-/* ── Dungeon heat timer (Phase 4) ─────────────────────────────── */
-extern int floor_heat;
+/* ── Dungeon fatigue timer (Phase 4) ─────────────────────────────── */
+extern int floor_fatigue;
+extern int floor_steps;  /* steps taken on current floor */
 
 void use_item(int item_id);
 

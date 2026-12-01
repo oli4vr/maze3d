@@ -36,7 +36,7 @@ maze3dx: maze3dx.c maze3d.c win-ncurses.c engine.c gentex.c enemies.c gameplay.c
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -o $@ maze3dx.c maze3d.c win-ncurses.c engine.c gentex.c enemies.c gameplay.c enemy_sprite_data.c $(X11_LDLIBS) -lm
 
 clean:
-	rm -f maze3d maze3dx maze3d-sim maze3d.exe maze3dx.exe -- *.o
+	rm -f maze3d maze3dx maze3d-sim maze3d.exe maze3dx.exe sim -- *.o
 	$(MAKE) -C $(PDCURSES_DIR)/wincon clean 2>/dev/null || true
 
 superclean: clean

@@ -251,7 +251,7 @@ static void draw_panel(void) {
     getmaxyx(stdscr, rows, cols);
     int py = rows - PANEL_H;
     if (py < 0) py = 0;
-    int pw = 40;
+    int pw = 60;
     if (pw > cols) pw = cols;
 
     /* Left side — stats panel */
@@ -294,24 +294,16 @@ static void draw_panel(void) {
              p_level, p_steps, get_current_score());
     mvaddstr(py + 4, 0, buf);
     if (p_spirit_turns > 0) {
-        snprintf(buf, sizeof(buf), " Souls: %d  [Spirit: %dt]%s", inventory[ITEM_SOULS], p_spirit_turns,
-                 p_poisoned ? "  [POISON]" : "");
+        snprintf(buf, sizeof(buf), " Souls: %d  [Spirit: %dt] FATIGUE: %d%%%s", inventory[ITEM_SOULS], p_spirit_turns, (floor_fatigue * 100) / FATIGUE_MAX,
+                  p_poisoned ? "  [POISON]" : "");
     } else {
-        snprintf(buf, sizeof(buf), " Souls: %d%s", inventory[ITEM_SOULS],
-                 p_poisoned ? "  [POISON]" : "");
+        snprintf(buf, sizeof(buf), " Souls: %d  FATIGUE: %d%%%s", inventory[ITEM_SOULS], (floor_fatigue * 100) / FATIGUE_MAX,
+                  p_poisoned ? "  [POISON]" : "");
     }
     mvaddstr(py + 5, 0, buf);
 
     snprintf(buf, sizeof(buf), " [\xe2\x86\x90\xe2\x86\x91\xe2\x86\x92\xe2\x86\x93] Move   [SPC] Attack/Use");
     mvaddstr(py + 6, 0, buf);
-    /* Phase 4: Show heat timer if enabled */
-    if (HEAT_VISIBLE) {
-        int heat_pct = (floor_heat * 100) / HEAT_MAX;
-        snprintf(buf, sizeof(buf), " [HEAT: %d%%] [Q] Quit [TAB] Inventory [F1] Help", heat_pct);
-    } else {
-        snprintf(buf, sizeof(buf), " [Q] Quit [TAB] Inventory [F1] Help");
-    }
-    mvaddstr(py + 7, 0, buf);
 
     /* Right side — log panel */
     int rw = 60;
@@ -973,9 +965,8 @@ static void drop_popup_nc(void) {
 /* ── Help overlay (ncurses) ──────────────────────────────────────── */
 
 static void help_overlay_nc(void) {
-    static const char *lines[] = {
+static const char *lines[] = {
         "╔═══════════════════ HELP ════════════════════╗",
-        "║                                             ║",
         "║ You are trapped in a maze inside the mind   ║",
         "║ of the evil necromancer. Defeat the foul    ║",
         "║ necromancer and break free.                 ║",
@@ -984,14 +975,19 @@ static void help_overlay_nc(void) {
         "║ potions to survive, and battle the          ║",
         "║ necromancer's evil minions.                 ║",
         "║                                             ║",
+        "║ You will become less effective against      ║",
+        "║ enemies as you become more fatigued.        ║",
+        "║ Fatigue increases as you explore the maze.  ║",
+        "║                                             ║",
         "║ Exit a level using the skull-shaped switch  ║",
+        "║ You rest up at the end of each level        ║",
         "║                                             ║",
         "║ ── Stats ──                                 ║",
         "║ ATK — how hard thou strikest                ║",
         "║ DEF — chance to dodge and reduce damage     ║",
         "║ STA — increases max HP & potion capacity    ║",
         "║ END — increases max water & potion capacity ║",
-        "║ LCK — improves hit & drop chance            ║",
+        "║ LCK — improves your luck                    ║",
         "║                                             ║",
         "║ ── Controls ──                              ║",
         "║ Arrow keys / I J K L  — move / turn         ║",
@@ -1124,7 +1120,7 @@ static int death_overlay_nc(void) {
 
         int line = by + 1;
         char buf[64];
-        snprintf(buf, sizeof(buf), "THOU ART FALLEN  (Level %d  Score: %d)", p_level, get_current_score());
+        snprintf(buf, sizeof(buf), "THY GAME ENDETH  (Level %d  Score: %d)", p_level, get_current_score());
         mvaddstr(line, bx + (bw - strlen(buf)) / 2, buf);
         line += 2;
 
@@ -1413,7 +1409,8 @@ int run_game(int argc, char **argv) {
             }
             p_level++;
              p_score += 50;
-             floor_heat = (floor_heat > HEAT_DECAY) ? (floor_heat - HEAT_DECAY) : 0;
+             floor_fatigue = 0;  /* fully reset fatigue at start of each level */
+             floor_steps = 0;  /* reset steps for new floor */
          }
     }
 
