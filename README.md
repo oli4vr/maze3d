@@ -17,7 +17,7 @@ characters and xterm-256color in a standard terminal window.
 
   **Debian/Ubuntu:**
   ```sh
-  sudo apt install libncursesw6 libncursesw-dev pkg-config libx11-dev libxft-dev
+  sudo apt install libncursesw6 libncurses-dev pkg-config libx11-dev libxft-dev
   ```
 
   **Fedora/RHEL:**
