@@ -42,6 +42,7 @@ characters and xterm-256color in a standard terminal window.
 ## Build
 ```sh
 git clone https://github.com/oli4vr/maze3d.git
+cd maze3d
 ```
 
 ```sh
