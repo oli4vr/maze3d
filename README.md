@@ -13,44 +13,19 @@ characters and xterm-256color in a standard terminal window.
 
 ## Prerequisites
 
-- **libncursesw** — the wide-character ncurses library (for Unicode support)
+- Prerequisite Packages
+
 
   **Debian/Ubuntu:**
   ```sh
-  sudo apt install libncursesw6 libncurses-dev pkg-config libx11-dev libxft-dev
+  sudo apt install libncursesw6 libncurses-dev pkg-config libx11-dev libxft-dev libxrender-dev build-essential git
   ```
 
   **Fedora/RHEL:**
   ```sh
-  sudo dnf install ncurses ncurses-devel pkg-config libX11-devel libXft-devel
+  sudo dnf install ncurses ncurses-devel pkg-config libX11-devel libXft-devel libXrender-devel git gcc make
   ```
 
-  **Arch Linux:**
-  ```sh
-  sudo pacman -S ncurses
-  ```
-
-  **macOS (Homebrew):**
-  ```sh
-  brew install ncurses
-  ```
-
-- **X11 GUI build** (optional) — requires libXft, libXrender, and libX11 development headers.
-
-  **Debian/Ubuntu:**
-  ```sh
-  sudo apt install libxft-dev libxrender-dev libx11-dev
-  ```
-
-  **Fedora/RHEL:**
-  ```sh
-  sudo dnf install libXft-devel libXrender-devel libX11-devel
-  ```
-
-  **Arch Linux:**
-  ```sh
-  sudo pacman -S libxft libxrender libx11
-  ```
 
 - A terminal emulator that supports **256 colours** and **UTF-8**.
   Most modern terminals (GNOME Terminal, kitty, Alacritty, iTerm2,
@@ -65,6 +40,9 @@ characters and xterm-256color in a standard terminal window.
   ```
 
 ## Build
+```sh
+git clone https://github.com/oli4vr/maze3d.git
+```
 
 ```sh
 make          # compiles maze3d + maze3dx (native)
