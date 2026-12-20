@@ -17,12 +17,12 @@ characters and xterm-256color in a standard terminal window.
 
   **Debian/Ubuntu:**
   ```sh
-  sudo apt install libncursesw6 libncursesw-dev
+  sudo apt install libncursesw6 libncursesw-dev pkg-config libx11-dev libxft-dev
   ```
 
   **Fedora/RHEL:**
   ```sh
-  sudo dnf install ncurses ncurses-devel
+  sudo dnf install ncurses ncurses-devel pkg-config libX11-devel libXft-devel
   ```
 
   **Arch Linux:**
